@@ -24,21 +24,22 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity implements SensorEventListener {
     private static final String BASE_URL = "https://3d-sound-studio.pages.dev/clay/app/";
+    private static final int REQ_CAMERA = 42;
     private WebView webView;
     private SensorManager sensorManager;
     private Sensor rotationSensor;
     private Sensor linearSensor;
     private Sensor accelerometer;
-    private long lastMotionAt = 0;
     private long lastRotAt = 0;
-    private PermissionRequest pendingWebPermission = null;
-    private boolean shouldTrack = false;
-    private boolean sensorsRegistered = false;
+    private long lastMotionAt = 0;
     private final float[] gravity = new float[3];
     private final float[] rotMatrix = new float[9];
     private final float[] remapped = new float[9];
     private final float[] orient = new float[3];
     private final float[] quat = new float[4];
+    private boolean sensorsActive = false;
+    private boolean shouldTrack = true;
+    private PermissionRequest pendingWebPermission = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -72,7 +73,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                         request.grant(request.getResources());
                     } else {
                         pendingWebPermission = request;
-                        requestPermissions(new String[]{Manifest.permission.CAMERA}, 42);
+                        requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
                     }
                 });
             }
@@ -80,10 +81,23 @@ public class MainActivity extends Activity implements SensorEventListener {
         webView.addJavascriptInterface(new SensorBridge(), "AndroidSensors");
         setContentView(webView);
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.CAMERA}, 42);
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
         }
 
         loadFromIntent(getIntent());
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_CAMERA && pendingWebPermission != null) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                pendingWebPermission.grant(pendingWebPermission.getResources());
+            } else {
+                pendingWebPermission.deny();
+            }
+            pendingWebPermission = null;
+        }
     }
 
     @Override
@@ -93,14 +107,11 @@ public class MainActivity extends Activity implements SensorEventListener {
         loadFromIntent(intent);
     }
 
-    // QR-Link (?pair=CODE) direkt ohne Eingabefeld öffnen
     private void loadFromIntent(Intent intent) {
         Uri data = intent != null ? intent.getData() : null;
         if (data != null && data.getQueryParameter("pair") != null) {
             webView.loadUrl(BASE_URL + "?pair=" + Uri.encode(data.getQueryParameter("pair")));
         } else {
-            // Manual launch: the camera HUD, not the studio app. The HUD shows its
-            // own pairing card so a code can be entered without a QR scan.
             webView.loadUrl(BASE_URL + "?camera=1");
         }
     }
@@ -122,6 +133,24 @@ public class MainActivity extends Activity implements SensorEventListener {
         if (hasFocus) hideSystemUi();
     }
 
+    private void registerSensors() {
+        if (sensorsActive || sensorManager == null) return;
+        sensorsActive = true;
+        if (rotationSensor != null) {
+            sensorManager.registerListener(this, rotationSensor, SensorManager.SENSOR_DELAY_GAME);
+        }
+        Sensor motion = linearSensor != null ? linearSensor : accelerometer;
+        if (motion != null) {
+            sensorManager.registerListener(this, motion, SensorManager.SENSOR_DELAY_GAME);
+        }
+    }
+
+    private void unregisterSensors() {
+        if (!sensorsActive || sensorManager == null) return;
+        sensorsActive = false;
+        sensorManager.unregisterListener(this);
+    }
+
     public class SensorBridge {
         @JavascriptInterface
         public void start() {
@@ -139,57 +168,19 @@ public class MainActivity extends Activity implements SensorEventListener {
         }
     }
 
-    private void registerSensors() {
-        if (sensorsRegistered || sensorManager == null) return;
-        boolean any = false;
-        if (rotationSensor != null) any |= sensorManager.registerListener(
-            MainActivity.this, rotationSensor, SensorManager.SENSOR_DELAY_GAME
-        );
-        // Native linear acceleration feeds the step detector (Walk) while
-        // ARCore is unavailable. Without this, walking would need the browser.
-        Sensor motion = linearSensor != null ? linearSensor : accelerometer;
-        if (motion != null) any |= sensorManager.registerListener(
-            MainActivity.this, motion, SensorManager.SENSOR_DELAY_GAME
-        );
-        sensorsRegistered = any;
-    }
-
-    private void unregisterSensors() {
-        if (sensorManager != null) sensorManager.unregisterListener(this);
-        sensorsRegistered = false;
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == 42) {
-            PermissionRequest pending = pendingWebPermission;
-            pendingWebPermission = null;
-            if (pending != null) {
-                if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                    pending.grant(pending.getResources());
-                } else {
-                    pending.deny();
-                }
-            }
-        }
-    }
-
     @Override
     public void onSensorChanged(SensorEvent event) {
         if (webView == null) return;
         int type = event.sensor.getType();
+        long now = SystemClock.elapsedRealtime();
 
         if (type == Sensor.TYPE_ROTATION_VECTOR) {
-            // High-rate pixels can flood the WebView queue; orient at ~60 Hz.
-            long rotNow = SystemClock.elapsedRealtime();
-            if (rotNow - lastRotAt < 16) return;
-            lastRotAt = rotNow;
-            // 1) Rohes Quaternion [w, x, y, z] -> kein Gimbal-Lock, kein Drift
+            if (now - lastRotAt < 16) return;
+            lastRotAt = now;
+
             SensorManager.getQuaternionFromVector(quat, event.values);
             final float qx = quat[1], qy = quat[2], qz = quat[3], qw = quat[0];
 
-            // 2) Display-Rotation korrigiert (fixt das Spiegelverkehrte im Querformat!)
             SensorManager.getRotationMatrixFromVector(rotMatrix, event.values);
             int rot = getWindowManager().getDefaultDisplay().getRotation();
             int ax = SensorManager.AXIS_X, ay = SensorManager.AXIS_Y;
@@ -214,7 +205,6 @@ public class MainActivity extends Activity implements SensorEventListener {
         }
 
         if (type != Sensor.TYPE_LINEAR_ACCELERATION && type != Sensor.TYPE_ACCELEROMETER) return;
-        long now = SystemClock.elapsedRealtime();
         if (now - lastMotionAt < 30) return;
         lastMotionAt = now;
 
@@ -224,7 +214,6 @@ public class MainActivity extends Activity implements SensorEventListener {
             my = event.values[1];
             mz = event.values[2];
         } else {
-            // Fallback: remove gravity with a low-pass filter.
             for (int i = 0; i < 3; i++) gravity[i] = gravity[i] * 0.9f + event.values[i] * 0.1f;
             mx = event.values[0] - gravity[0];
             my = event.values[1] - gravity[1];
@@ -243,11 +232,12 @@ public class MainActivity extends Activity implements SensorEventListener {
     @Override
     protected void onResume() {
         super.onResume();
-        if (shouldTrack) registerSensors();
         hideSystemUi();
+        if (shouldTrack) registerSensors();
     }
 
-    @Override protected void onPause() {
+    @Override
+    protected void onPause() {
         super.onPause();
         unregisterSensors();
     }

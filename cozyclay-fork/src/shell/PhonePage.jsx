@@ -3,6 +3,12 @@ import Peer from "peerjs";
 import jsQR from "jsqr";
 import "./phoneHud.css";
 
+/* The camera HUD, built to the supplied design: top telemetry bar, centre
+   framing guides, tool rail, MOVE/LOOK discs, iPhone-style zoom wheel, and a
+   transport bar with photo and record. Tracking uses gimbal-lock-free
+   right-handed quaternions (ENU → Three.js YXZ + screen.orientation.angle),
+   shortest-arc SLERP smoothing, world-space step integration, in-HUD QR
+   pairing (always reachable), and Pause/Resume. */
 const PAIR_KEY = "cozyclay.phonePair.v1";
 const DEG = Math.PI / 180;
 const RAD = 180 / Math.PI;
@@ -202,7 +208,7 @@ export default function PhonePage({ pairId = "" }) {
 	const [sensorsOn, setSensorsOn] = useState(false);
 	const [scanning, setScanning] = useState(false);
 	const [stabOn, setStabOn] = useState(true);
-	const [walkOn, setWalkOn] = useState(true);
+	const [walkOn, setWalkOn] = useState(false);
 	const [stepLength, setStepLength] = useState(0.65);
 	const [calibOpen, setCalibOpen] = useState(false);
 	const [arcoreActive, setArcoreActive] = useState(false);
@@ -229,7 +235,7 @@ export default function PhonePage({ pairId = "" }) {
 	const scanStreamRef = useRef(null);
 	const scanStopRef = useRef(false);
 	const stabRef = useRef(true);
-	const walkRef = useRef(true);
+	const walkRef = useRef(false);
 	const stepLengthRef = useRef(0.65);
 	const invertRef = useRef(invert);
 	const arcoreRef = useRef(false);
@@ -300,15 +306,15 @@ export default function PhonePage({ pairId = "" }) {
 	useEffect(() => { invertRef.current = invert; }, [invert]);
 
 	const feedStepMotion = (ax, ay, az) => {
-		if (pausedRef.current) return;
-		const mag = Math.sqrt(ax * ax + ay * ay + az * az);
+		if (pausedRef.current || !walkRef.current) return;
+		const verticalMag = Math.abs(ay);
 		const now = performance.now();
-		if (mag > 1.05 && stepArmedRef.current && now - stepLastAtRef.current > 260) {
+		if (verticalMag > 2.4 && stepArmedRef.current && now - stepLastAtRef.current > 450) {
 			stepArmedRef.current = false;
 			stepLastAtRef.current = now;
-			if (walkRef.current) stepQueueRef.current += stepLengthRef.current;
+			stepQueueRef.current += stepLengthRef.current;
 		}
-		if (mag < 0.35) stepArmedRef.current = true;
+		if (verticalMag < 0.9) stepArmedRef.current = true;
 	};
 
 	const stepOnce = () => { stepQueueRef.current += stepLengthRef.current; };
@@ -827,7 +833,7 @@ export default function PhonePage({ pairId = "" }) {
 					</div>
 					<div className="transport-controls">
 						<button className="transport-btn" title="Skip Back" onClick={() => command("toStart")}><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="11 19 2 12 11 5 11 19" /><polygon points="22 19 13 12 22 5 22 19" /></svg></button>
-						<button className="transport-btn" title="Step Back" onClick={() => command("stepBack")}><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="11 19 2 12 11 5 11 19" /><polygon points="22 19 13 12 22 5 22 19" /></svg></button>
+						<button className="transport-btn" title="Step Back" onClick={() => command("stepBack")}><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="11 19 2 12 11 5 11 19" /><polygon points="22 19 13 12 22 5 22 19" /></svg></button>
 						<button className="transport-btn" title="Play / Pause" onClick={() => command("togglePlay")}>
 							{transport.playing
 								? <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" /></svg>

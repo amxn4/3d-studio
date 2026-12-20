@@ -209,3 +209,16 @@ Die vom zweiten Agenten gelieferten Fixes wurden übernommen und live gebaut:
 - `MainActivity.java`: Display-Cutout-Fullscreen (ShortEdges), `pendingWebPermission` + `onRequestPermissionsResult`, `shouldTrack` + register/unregister + `onResume`, Rotation-Vektor auf ~60 Hz gedrosselt; Linearbeschleunigung bleibt für Walk.
 - **Getestet:** HUD `?camera=1` lädt fehlerfrei, keine Page-Errors; Top-Bar passt bei 900 px; QR-Scan mit Fake-Kamera erkennt `ABCD1234`; Pair-Dialog im Hochformat sichtbar (`.hud` hidden, `.cam-pair` fixed); PAUSE/WEITER setzt `window.__phone.paused` korrekt.
 - **Weiterhin offen:** native ARCore-Session in der APK (`com.google.ar:core` → `__nativeArPose`), Gerätetest Pixel 11, PeerJS-Frames auf echtem Gerät, Gamepad-Move, echte Objekt-Audios, einheitliche Engine.
+
+
+## 14. Nachtrag 4 (20.12., ~09:00) – Kamera-Fix vom Laptop übernommen
+
+- Auf dem Laptop lagen in `Downloads` das AI-Studio-Export-Zip `orbe-—-3d-spatial-sound-studio (1).zip` (≈186 MB, 08:48) sowie alte Pakete.
+- Dieses Zip enthält die komplette AI-Studio-App (2703 Einträge) inkl. `cozyclay-fork/` und `phone-cam-apk/`. Statt 186 MB zu übertragen, wurden die vier geänderten Kamera-Dateien in ein Mini-Zip gepackt und chunkweise über die MCP-Verbindung geholt (23.796 Bytes, SHA-256 `da93b25955af623d1e65958e7dfc492f20aad8693dca6c603bc196982aba820a`, `/workspace/camfix-selected.zip`).
+- Übernommene Änderungen:
+  - `PhoneCardSlot.jsx`: Frames **1280×720**, JPEG-Qualität **0.8**, Intervall **55 ms**, Buffer-Grenze 350 kB, dynamische Höhe (Seitenverhältnis, max. 720), Timer-Cleanup/Close-Guard.
+  - `PhonePage.jsx`: Walk standardmäßig **AUS**; Schritterkennung über vertikale Beschleunigung (`|ay| > 2.4 m/s²`, Hysterese `< 0.9`, ≥ 450 ms Abstand); kleinere Step-Back-Ikone; Kommentar-Header.
+  - `phoneHud.css`: Phone-Root-Overrides an den Dateianfang, Frame-Brackets auf echte Ränder (`10px` + Safe-Area), restliche HUD-/Pair-Styles konsolidiert.
+  - `MainActivity.java`: Permission-/Sensor-Lifecycle konsolidiert (`REQ_CAMERA`, `pendingWebPermission`, `shouldTrack`, `registerSensors()`/`unregisterSensors()`, 60-Hz-Rotationsvektor, Linearbeschleunigung, Cutout-Fullscreen).
+- Nach dem Einbau neu gebaut und deployed; Live-Test: HUD lädt fehlerfrei, Top-Bar passt bei 900 px, `walkOn:false`, QR-Scan erkennt `ABCD1234` per Fake-Kamera, keine Page-Errors. `phone-camera.apk` neu gebaut (natives Java aktualisiert) und gehostet.
+- Das Original-Zip auf dem Laptop wurde nicht als Ganzes transferiert; im Workspace liegen die geänderten Originaldateien, der Extrakt `/workspace/camfix-selected.zip` und die daraus gebaute App.

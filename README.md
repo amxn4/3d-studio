@@ -82,3 +82,15 @@ The external review fixes were merged and tested:
 - Verified live: HUD at `?camera=1` loads with no page errors, top bar fits at 900 px, fake-camera QR scan decodes `ABCD1234`, portrait pair card visible, PAUSE/WEITER toggles.
 
 Native ARCore (`com.google.ar:core` → `Session.update()` → `__nativeArPose`) is still the remaining APK item.
+
+
+## Camera fix pulled from laptop (09:00)
+
+The 09:00 AI Studio export `orbe-—-3d-spatial-sound-studio (1).zip` on the laptop contained newer camera files. Only the changed camera files were extracted and merged (mini zip SHA-256 `da93b25955af623d1e65958e7dfc492f20aad8693dca6c603bc196982aba820a`):
+
+- `PhoneCardSlot.jsx`: viewfinder frames now 1280×720, JPEG q0.8, 55 ms interval, 350 kB backpressure, dynamic aspect height.
+- `PhonePage.jsx`: Walk off by default; step detector uses vertical acceleration (`|ay| > 2.4`, hysteresis `< 0.9`, 450 ms min gap).
+- `phoneHud.css`: phone root overrides at top; frame brackets true edges with safe area.
+- `MainActivity.java`: consolidated camera-permission/sensor lifecycle, 60 Hz rotation-vector gate, linear-acceleration step source, display-cutout fullscreen.
+
+Rebuilt HUD + APK and deployed. Verified live: HUD loads without page errors, top bar fits at 900 px, `walkOn:false`, fake-camera QR decodes `ABCD1234`.

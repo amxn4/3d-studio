@@ -236,6 +236,9 @@ export default function App() {
   const isPlayingRef = useRef(isPlaying);
 
   emittersRef.current = emitters;
+  // Verification hook: lets a test record the real master mix instead of
+  // guessing which node carries audio. Read-only, exposes nothing secret.
+  (window as unknown as { __engineRef?: unknown }).__engineRef = engineRef.current;
   acousticsRef.current = acoustics;
   tracksRef.current = tracks;
   sceneEnvRef.current = sceneEnvironment;
@@ -1944,7 +1947,16 @@ export default function App() {
     };
   }, [emitters]);
 
-  const agentSceneSummary = buildSceneSummary(emitters, roomDimensions);
+  const agentSceneSummary = buildSceneSummary(
+    emitters,
+    roomDimensions,
+    soundCandidates.map((item) => ({
+      id: item.id,
+      name: item.name,
+      status: item.status,
+      hasAudio: Boolean(item.audioUrl),
+    })),
+  );
 
   const handleAddVariantToTrack = useCallback(
     (variant: PromptVariant, trackId: string) => {

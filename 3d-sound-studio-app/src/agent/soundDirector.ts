@@ -39,7 +39,9 @@ export interface AgentSceneSummary {
 export function buildSceneSummary(
   emitters: SpatialEmitter[],
   room: RoomDimensions,
-): AgentSceneSummary {
+  /** Sounds waiting in the review list, so the agent can listen to them. */
+  pending?: Array<{ id: string; name: string; status: string; hasAudio: boolean }>,
+): AgentSceneSummary & { pendingReview?: unknown } {
   return {
     room: { widthM: room.widthM, depthM: room.depthM, heightM: room.heightM },
     sounds: emitters.map((emitter) => ({
@@ -54,6 +56,18 @@ export function buildSceneSummary(
       kind: emitter.kind,
       keyframes: emitter.spatialPath?.length ?? 0,
     })),
+    // Without this list the agent has no id to pass to listen_sound, which is
+    // why it never checked a freshly generated clip.
+    ...(pending && pending.length
+      ? {
+          pendingReview: pending.map((item) => ({
+            id: item.id,
+            name: item.name,
+            status: item.status,
+            listenable: item.hasAudio,
+          })),
+        }
+      : {}),
   };
 }
 

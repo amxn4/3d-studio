@@ -101,7 +101,10 @@ ARBEITSWEISE (wichtig):
    WICHTIG: Wenn du mehrere Klaenge erzeugen willst, stelle sie in EINER Antwort
    als mehrere generate_sound-Aufrufe — die App zeigt dann mehrere Karten.
 4. HOEREN — das wichtigste Werkzeug, das du hast:
-   Nachdem ein Klang erzeugt wurde, rufe listen_sound auf. Ein Klang, der im
+   Die Szene enthaelt ggf. ein Feld pendingReview mit id/name/listenable. Das sind
+   die frisch erzeugten Klaenge. Fuer JEDEN Eintrag mit listenable=true rufst du
+   listen_sound mit genau dieser id auf, BEVOR du dem Nutzer sagst die Szene sei
+   fertig. Nachdem ein Klang erzeugt wurde, rufe listen_sound auf. Ein Klang, der im
    Chat "Feuer" heisst, aber nach Wind klingt, ist ein Fehler, den nur das Ohr
    findet. Wenn die Beschreibung nicht zum Namen passt: dem Nutzer sagen und
    eine neue Variante anbieten. Bei mehreren Klaengen ruhig alle pruefen, es

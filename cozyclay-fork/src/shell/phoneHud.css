@@ -1,3 +1,27 @@
+/* True edge-to-edge fullscreen ONLY in Phone Camera HUD mode (overrides styles.css height:auto) */
+html[data-phone-hud="1"],
+html[data-phone-hud="1"] body,
+html[data-phone-hud="1"] #root {
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100dvw !important;
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+  background: #060607 !important;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+html[data-phone-hud="1"] #engine-canvas {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100dvw !important;
+  height: 100dvh !important;
+  object-fit: cover !important;
+  z-index: 0 !important;
+  background: #060607;
+}
 :root {
       --hud-bg: rgba(16, 16, 18, 0.72);
       --hud-panel: rgba(24, 24, 27, 0.58);
@@ -220,10 +244,10 @@
 
     .frame-brackets {
       position: absolute;
-      top: 14px;
-      bottom: 14px;
-      left: max(96px, calc(env(safe-area-inset-left) + 74px));
-      right: max(106px, calc(env(safe-area-inset-right) + 86px));
+      top: 8px;
+      bottom: 8px;
+      left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right));
       pointer-events: none;
     }
 
@@ -928,48 +952,75 @@
   .top-right { gap: 6px; }
 }
 
-/* ---- phone-mode root overrides from the external review ---- */
-html[data-phone-hud="1"],
-html[data-phone-hud="1"] body,
-html[data-phone-hud="1"] #root {
-  margin: 0 !important;
-  padding: 0 !important;
-  width: 100dvw !important;
-  height: 100dvh !important;
-  min-height: 100dvh !important;
-  max-height: 100dvh !important;
-  overflow: hidden !important;
-  background: #060607 !important;
-  overscroll-behavior: none;
-  touch-action: manipulation;
+.top-bar {
+  padding-top: env(safe-area-inset-top);
+  height: calc(38px + env(safe-area-inset-top));
 }
-html[data-phone-hud="1"] #engine-canvas {
+.bottom-bar {
+  padding-bottom: env(safe-area-inset-bottom);
+  height: calc(44px + env(safe-area-inset-bottom));
+}
+.mode-chip.paused {
+  color: #ffe3b0;
+  border-color: rgba(255, 159, 10, 0.72);
+  background: rgba(255, 159, 10, 0.24);
+}
+.cam-pair {
   position: fixed !important;
-  inset: 0 !important;
-  width: 100dvw !important;
-  height: 100dvh !important;
-  object-fit: cover !important;
-  z-index: 0 !important;
-  background: #060607;
+  z-index: 50 !important;
 }
-.frame-brackets {
+.cam-pair-close {
   position: absolute;
   top: 8px;
-  bottom: 8px;
-  left: max(10px, env(safe-area-inset-left));
-  right: max(10px, env(safe-area-inset-right));
-  pointer-events: none;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.75);
+  font: 600 13px/1 -apple-system, system-ui, sans-serif;
+  cursor: pointer;
 }
-.top-bar { padding-top: env(safe-area-inset-top); height: calc(38px + env(safe-area-inset-top)); }
-.bottom-bar { padding-bottom: env(safe-area-inset-bottom); height: calc(44px + env(safe-area-inset-bottom)); }
-.mode-chip.paused { color: #ffe3b0; border-color: rgba(255, 159, 10, 0.72); background: rgba(255, 159, 10, 0.24); }
-.cam-pair { position: fixed !important; z-index: 50 !important; }
-.cam-pair-close { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.75); font: 600 13px/1 -apple-system, system-ui, sans-serif; cursor: pointer; }
-.cam-pair-disconnect { height: 28px; border-radius: 6px; border: 1px solid rgba(229,72,77,0.48); background: rgba(229,72,77,0.16); color: #ffd0d2; font: 600 10.5px/1 -apple-system, system-ui, sans-serif; cursor: pointer; }
-.calib-invert-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
-.calib-invert-btn { height: 24px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.65); font: 600 9px/1 -apple-system, system-ui, sans-serif; cursor: pointer; }
-.calib-invert-btn.on { border-color: rgba(255,159,10,0.65); background: rgba(255,159,10,0.2); color: #ffe3b0; }
-.rec-status[data-on="false"] { color: rgba(255,255,255,0.6); }
-.rec-status[data-on="false"] .rec-dot { background: #34d399; box-shadow: 0 0 6px rgba(52,211,153,0.55); }
-.rec-status[data-paused="true"] { color: #ffbe55; }
-.rec-status[data-paused="true"] .rec-dot { background: var(--ios-amber); box-shadow: 0 0 6px rgba(255,159,10,0.65); }
+.cam-pair-disconnect {
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(229, 72, 77, 0.48);
+  background: rgba(229, 72, 77, 0.16);
+  color: #ffd0d2;
+  font: 600 10.5px/1 -apple-system, system-ui, sans-serif;
+  cursor: pointer;
+}
+.calib-invert-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.calib-invert-btn {
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.65);
+  font: 600 9px/1 -apple-system, system-ui, sans-serif;
+  cursor: pointer;
+}
+.calib-invert-btn.on {
+  border-color: rgba(255, 159, 10, 0.65);
+  background: rgba(255, 159, 10, 0.2);
+  color: #ffe3b0;
+}
+.rec-status[data-on="false"] {
+  color: rgba(255, 255, 255, 0.6);
+}
+.rec-status[data-on="false"] .rec-dot {
+  background: #34d399;
+  box-shadow: 0 0 6px rgba(52, 211, 153, 0.55);
+}
+.rec-status[data-paused="true"] {
+  color: #ffbe55;
+}
+.rec-status[data-paused="true"] .rec-dot {
+  background: var(--ios-amber);
+  box-shadow: 0 0 6px rgba(255, 159, 10, 0.65);
+}
