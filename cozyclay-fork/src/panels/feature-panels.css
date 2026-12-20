@@ -1,0 +1,828 @@
+/* Feature panels: MicPanel, ObjectSoundPanel, PhoneCard, RoomWallsPanel.
+   One shared sheet, prefixed .fpanel-, so the four drop into the existing
+   Inspector / shot-camera box without a second design system. Only CozyClay
+   tokens are used, each with a resolved dark value as fallback (the values the
+   dark theme currently sets; the var always wins):
+   --surface-panel #10161f, --surface-raised #141b25, --surface-active #1b2432,
+   --field #0d1320, --row-divider rgba(255,255,255,.08), --text-1 #dbe7f2,
+   --text-2 #9fb2c6, --text-3 #6c8198, --select #38bdf8, --select-tint,
+   --ok #4ade80, --danger. */
+
+.fpanel.fpanel {
+	box-sizing: border-box;
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	/* A grid or flex parent sizes a column to max-content unless the item can
+	   shrink; without this a long sound filename widens the whole panel. */
+	min-width: 0;
+	margin: 0;
+	padding: 0 0 var(--sp-1, 8px);
+	background: transparent;
+	border: 0;
+	border-bottom: 1px solid var(--row-divider, rgba(255,255,255,.08));
+	border-radius: 0;
+	box-shadow: none;
+	color: var(--text-1, #dbe7f2);
+	font-family: var(--sans, "IBM Plex Sans", system-ui, sans-serif);
+	font-size: 11px;
+	overflow: visible;
+}
+
+/* ---------------------------------------------------------------- header --- */
+
+.fpanel-head {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: var(--sp-1, 8px);
+	width: 100%;
+	height: var(--h-row, 24px);
+	margin: 0;
+	padding: 0 var(--sp-2, 12px);
+	color: var(--text-3, #6c8198);
+}
+
+.fpanel-head-icon {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	color: var(--text-3, #6c8198);
+}
+
+.fpanel-title {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: var(--h-row, 24px);
+	letter-spacing: .02em;
+	color: var(--text-3, #6c8198);
+}
+
+.fpanel-head-actions {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+/* Status pill: dot plus a two-to-four letter word, never a wide badge. */
+.fpanel-status {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: 16px;
+	padding: 0 4px;
+	color: var(--text-3, #6c8198);
+	font-size: 9px;
+	font-weight: 600;
+	line-height: 16px;
+	letter-spacing: .08em;
+	white-space: nowrap;
+}
+
+.fpanel-dot {
+	flex: none;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--text-3, #6c8198);
+	box-shadow: 0 0 0 1px rgba(0, 0, 0, .35);
+}
+
+.fpanel-status[data-on="true"] {
+	color: var(--ok, #4ade80);
+}
+
+.fpanel-status[data-on="true"] .fpanel-dot {
+	background: var(--ok, #4ade80);
+}
+
+.fpanel-status[data-busy="true"] .fpanel-dot {
+	background: var(--select, #38bdf8);
+}
+
+/* -------------------------------------------------------- hints / notes --- */
+
+.fpanel-hint,
+.fpanel-note {
+	margin: 0;
+	padding: 0 var(--sp-2, 12px) 4px;
+	color: var(--text-2, #9fb2c6);
+	font-size: 11px;
+	font-weight: 400;
+	line-height: 15px;
+}
+
+.fpanel-note {
+	color: var(--text-3, #6c8198);
+	font-size: 10px;
+	line-height: 14px;
+}
+
+.fpanel-body {
+	display: grid;
+	gap: 2px;
+	padding: 0 var(--sp-2, 12px);
+	grid-template-columns: minmax(0, 1fr);
+}
+
+/* ----------------------------------------------------------- row grammar --- */
+
+.fpanel-row {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: var(--sp-1, 8px);
+	width: 100%;
+	min-height: var(--h-control, 28px);
+	margin: 0;
+	padding: 0;
+	color: var(--text-2, #9fb2c6);
+	font-size: 11px;
+	line-height: var(--h-control, 28px);
+}
+
+.fpanel-row-label {
+	flex: none;
+	width: 62px;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-2, #9fb2c6);
+	font-size: 11px;
+}
+
+.fpanel-row-main {
+	flex: 1 1 auto;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+/* The value cell is sized for the widest reading a row can show ("+6 dB",
+   "20 m") so the number never clips at a 240 px card width. */
+.fpanel-row-side {
+	flex: none;
+	min-width: 26px;
+	color: var(--text-3, #6c8198);
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: .06em;
+	text-align: right;
+	white-space: nowrap;
+}
+
+.fpanel-row-value {
+	flex: none;
+	min-width: 48px;
+	color: var(--text-1, #dbe7f2);
+	font-family: var(--mono, "JetBrains Mono", ui-monospace, monospace);
+	font-size: 10px;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	white-space: nowrap;
+}
+
+.fpanel-row-value-unit {
+	color: var(--text-3, #6c8198);
+}
+
+.fpanel-file-name {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-1, #dbe7f2);
+	font-family: var(--mono, "JetBrains Mono", ui-monospace, monospace);
+	font-size: 10px;
+}
+
+.fpanel-file-name[data-empty="true"] {
+	color: var(--text-3, #6c8198);
+	font-family: var(--sans, "IBM Plex Sans", system-ui, sans-serif);
+	font-size: 11px;
+}
+
+/* --------------------------------------------------------------- buttons --- */
+
+.fpanel-btn {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	flex: none;
+	height: var(--h-control, 28px);
+	margin: 0;
+	padding: 0 var(--sp-1, 8px);
+	border: 0;
+	border-radius: var(--r-1, 4px);
+	background: var(--surface-raised, #141b25);
+	color: var(--text-2, #9fb2c6);
+	font-family: inherit;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: var(--h-control, 28px);
+	cursor: pointer;
+	outline: none;
+	transition: background var(--fast, .14s) ease, color var(--fast, .14s) ease;
+}
+
+.fpanel-btn:hover,
+.fpanel-btn:focus-visible {
+	background: var(--surface-active, #1b2432);
+	color: var(--text-1, #dbe7f2);
+}
+
+.fpanel-btn:focus-visible {
+	box-shadow: inset 0 0 0 1px var(--select, #38bdf8);
+}
+
+.fpanel-btn[aria-pressed="true"],
+.fpanel-btn[data-on="true"] {
+	background: var(--select-tint, rgba(56,189,248,.14));
+	color: var(--text-1, #dbe7f2);
+}
+
+.fpanel-btn:disabled {
+	opacity: .45;
+	cursor: default;
+}
+
+.fpanel-btn-full {
+	width: 100%;
+	margin-top: 4px;
+}
+
+/* A 20 px ghost square for a remove × next to a file name. */
+.fpanel-icon-btn {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	width: 18px;
+	height: 18px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--text-3, #6c8198);
+	cursor: pointer;
+	outline: none;
+}
+
+.fpanel-icon-btn:hover,
+.fpanel-icon-btn:focus-visible {
+	background: var(--surface-active, #1b2432);
+	color: var(--text-1, #dbe7f2);
+}
+
+.fpanel-icon-btn:focus-visible {
+	box-shadow: inset 0 0 0 1px var(--select, #38bdf8);
+}
+
+.fpanel-btn .fpanel-btn-icon,
+.fpanel-icon-btn svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+}
+
+/* ------------------------------------------------------- segmented radio --- */
+
+.fpanel-seg {
+	box-sizing: border-box;
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+	gap: 2px;
+	width: 100%;
+	margin: 0 0 2px;
+	padding: 2px;
+	border-radius: var(--r-2, 6px);
+	background: var(--field, #0d1320);
+	box-shadow: inset 0 0 0 1px var(--row-divider, rgba(255,255,255,.08));
+}
+
+.fpanel-seg-btn {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0;
+	min-width: 0;
+	min-height: 26px;
+	margin: 0;
+	padding: 4px 4px 5px;
+	border: 0;
+	border-radius: var(--r-1, 4px);
+	background: transparent;
+	color: var(--text-2, #9fb2c6);
+	font-family: inherit;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 14px;
+	text-align: center;
+	cursor: pointer;
+	outline: none;
+	transition: background var(--fast, .14s) ease, color var(--fast, .14s) ease;
+}
+
+.fpanel-seg-btn > .fpanel-seg-label {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.fpanel-seg-btn:hover:not(:disabled),
+.fpanel-seg-btn:focus-visible {
+	background: var(--surface-raised, #141b25);
+	color: var(--text-1, #dbe7f2);
+}
+
+.fpanel-seg-btn:focus-visible {
+	box-shadow: inset 0 0 0 1px var(--select, #38bdf8);
+}
+
+.fpanel-seg-btn[aria-checked="true"] {
+	background: var(--select-tint, rgba(56,189,248,.14));
+	color: var(--text-1, #dbe7f2);
+	box-shadow: inset 0 0 0 1px var(--select, #38bdf8);
+}
+
+.fpanel-seg-btn:disabled {
+	opacity: .4;
+	cursor: default;
+}
+
+/* The character name under the mode word; one line, ellipsised. */
+.fpanel-seg-sub {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	margin-top: 1px;
+	color: var(--text-3, #6c8198);
+	font-family: var(--mono, "JetBrains Mono", ui-monospace, monospace);
+	font-size: 9px;
+	font-weight: 400;
+	line-height: 13px;
+	letter-spacing: .01em;
+}
+
+/* ---------------------------------------------------------------- ranges --- */
+
+.fpanel-range {
+	box-sizing: border-box;
+	flex: 1 1 auto;
+	min-width: 24px;
+	width: 100%;
+	height: 18px;
+	margin: 0;
+	padding: 0;
+	background: transparent;
+	color: var(--select, #38bdf8);
+	accent-color: var(--select, #38bdf8);
+	cursor: ew-resize;
+	appearance: none;
+}
+
+.fpanel-range::-webkit-slider-runnable-track {
+	height: 3px;
+	border-radius: 2px;
+	background: var(--surface-active, #1b2432);
+}
+
+.fpanel-range::-webkit-slider-thumb {
+	appearance: none;
+	width: 10px;
+	height: 10px;
+	margin-top: -3.5px;
+	border: 0;
+	border-radius: 50%;
+	background: var(--text-2, #9fb2c6);
+}
+
+.fpanel-range:hover::-webkit-slider-thumb,
+.fpanel-range:focus-visible::-webkit-slider-thumb {
+	background: var(--select, #38bdf8);
+}
+
+.fpanel-range::-moz-range-track {
+	height: 3px;
+	border-radius: 2px;
+	background: var(--surface-active, #1b2432);
+}
+
+.fpanel-range::-moz-range-thumb {
+	width: 10px;
+	height: 10px;
+	border: 0;
+	border-radius: 50%;
+	background: var(--text-2, #9fb2c6);
+}
+
+.fpanel-range:focus-visible {
+	outline: none;
+}
+
+.fpanel-range:focus-visible::-webkit-slider-thumb {
+	box-shadow: 0 0 0 2px var(--select-tint, rgba(56,189,248,.14));
+}
+
+/* ---------------------------------------------------------------- switch --- */
+
+.fpanel-switch {
+	box-sizing: border-box;
+	position: relative;
+	flex: none;
+	width: 26px;
+	height: 14px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 7px;
+	background: var(--surface-active, #1b2432);
+	cursor: pointer;
+	outline: none;
+	transition: background var(--fast, .14s) ease;
+}
+
+.fpanel-switch > span {
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--text-3, #6c8198);
+	transition: transform var(--fast, .14s) ease, background var(--fast, .14s) ease;
+}
+
+.fpanel-switch[aria-checked="true"],
+.fpanel-switch[aria-pressed="true"] {
+	background: var(--select-tint, rgba(56,189,248,.14));
+}
+
+.fpanel-switch[aria-checked="true"] > span,
+.fpanel-switch[aria-pressed="true"] > span {
+	transform: translateX(12px);
+	background: var(--select, #38bdf8);
+}
+
+.fpanel-switch:focus-visible {
+	box-shadow: 0 0 0 1px var(--select, #38bdf8);
+}
+
+.fpanel-switch:disabled {
+	opacity: .45;
+	cursor: default;
+}
+
+/* A native checkbox kept for the Loop row, restyled to the clay dot. */
+.fpanel-check {
+	appearance: none;
+	box-sizing: border-box;
+	flex: none;
+	width: 14px;
+	height: 14px;
+	margin: 0;
+	border: 1px solid var(--row-divider, rgba(255,255,255,.08));
+	border-radius: 3px;
+	background: var(--field, #0d1320);
+	cursor: pointer;
+	outline: none;
+}
+
+.fpanel-check:checked {
+	border-color: var(--select, #38bdf8);
+	background: var(--select-tint, rgba(56,189,248,.14));
+	box-shadow: inset 0 0 0 3px var(--select-tint, rgba(56,189,248,.14));
+}
+
+.fpanel-check:checked::after {
+	content: "";
+	display: block;
+	width: 8px;
+	height: 4px;
+	margin: 2px auto 0;
+	border-left: 1.5px solid var(--select, #38bdf8);
+	border-bottom: 1.5px solid var(--select, #38bdf8);
+	transform: rotate(-45deg);
+}
+
+.fpanel-check:focus-visible {
+	box-shadow: 0 0 0 1px var(--select, #38bdf8);
+}
+
+/* ----------------------------------------------------------- inputs/select --- */
+
+.fpanel-input {
+	box-sizing: border-box;
+	flex: 1 1 auto;
+	min-width: 0;
+	width: 100%;
+	height: var(--h-row, 24px);
+	margin: 0;
+	padding: 0 6px;
+	border: 0;
+	border-radius: var(--r-1, 4px);
+	background: var(--field, #0d1320);
+	box-shadow: inset 0 0 0 1px var(--row-divider, rgba(255,255,255,.08));
+	color: var(--text-1, #dbe7f2);
+	font-family: var(--mono, "JetBrains Mono", ui-monospace, monospace);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	outline: none;
+}
+
+.fpanel-input:focus,
+.fpanel-input:focus-visible {
+	box-shadow: inset 0 0 0 1px var(--select, #38bdf8);
+}
+
+.fpanel-input::-webkit-outer-spin-button,
+.fpanel-input::-webkit-inner-spin-button {
+	appearance: none;
+	margin: 0;
+}
+
+.fpanel-select {
+	box-sizing: border-box;
+	flex: 1 1 auto;
+	min-width: 0;
+	width: 100%;
+	height: var(--h-row, 24px);
+	margin: 0;
+	padding: 0 6px;
+	border: 0;
+	border-radius: var(--r-1, 4px);
+	background: var(--field, #0d1320);
+	box-shadow: inset 0 0 0 1px var(--row-divider, rgba(255,255,255,.08));
+	color: var(--text-1, #dbe7f2);
+	font-family: inherit;
+	font-size: 11px;
+	outline: none;
+	cursor: pointer;
+}
+
+.fpanel-select:focus,
+.fpanel-select:focus-visible {
+	box-shadow: inset 0 0 0 1px var(--select, #38bdf8);
+}
+
+.fpanel-unit {
+	flex: none;
+	width: 12px;
+	color: var(--text-3, #6c8198);
+	font-family: var(--mono, "JetBrains Mono", ui-monospace, monospace);
+	font-size: 10px;
+	text-align: left;
+}
+
+/* --------------------------------------------------------------- empty --- */
+
+.fpanel-empty {
+	box-sizing: border-box;
+	display: grid;
+	gap: 6px;
+	padding: 6px 0 2px;
+	color: var(--text-3, #6c8198);
+	font-size: 11px;
+	line-height: 15px;
+}
+
+/* ====================================================== PhoneCard ======== */
+
+.fpanel-phone.fpanel-phone {
+	box-sizing: border-box;
+	display: grid;
+	gap: 6px;
+	width: 240px;
+	max-width: 100%;
+	min-width: 0;
+	margin: 0;
+	padding: 6px 8px 8px;
+	border: 1px solid var(--row-divider, rgba(255,255,255,.08));
+	border-radius: var(--r-2, 6px);
+	background: var(--surface-panel, #10161f);
+	color: var(--text-1, #dbe7f2);
+	font-family: var(--sans, "IBM Plex Sans", system-ui, sans-serif);
+	font-size: 11px;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.fpanel-phone .fpanel-head {
+	height: 18px;
+	padding: 0;
+	gap: 6px;
+}
+
+.fpanel-phone .fpanel-title {
+	font-size: 11px;
+	line-height: 18px;
+	color: var(--text-1, #dbe7f2);
+}
+
+.fpanel-phone-status {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex: none;
+	max-width: 96px;
+	overflow: hidden;
+	color: var(--text-3, #6c8198);
+	font-size: 9px;
+	font-weight: 600;
+	letter-spacing: .06em;
+	white-space: nowrap;
+}
+
+.fpanel-phone-status[data-on="true"] {
+	color: var(--ok, #4ade80);
+}
+
+.fpanel-phone-status[data-on="true"] .fpanel-dot {
+	background: var(--ok, #4ade80);
+}
+
+.fpanel-qr {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 96px;
+	height: 96px;
+	margin: 0 auto;
+	padding: 4px;
+	border-radius: var(--r-1, 4px);
+	background: var(--surface-raised);
+	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25);
+	overflow: hidden;
+}
+
+.fpanel-qr > img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	image-rendering: pixelated;
+}
+
+.fpanel-qr-empty {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 96px;
+	height: 96px;
+	margin: 0 auto;
+	border-radius: var(--r-1, 4px);
+	background: var(--field, #0d1320);
+	box-shadow: inset 0 0 0 1px var(--row-divider, rgba(255,255,255,.08));
+	color: var(--text-3, #6c8198);
+	font-size: 10px;
+	letter-spacing: .04em;
+	text-align: center;
+}
+
+.fpanel-phone-live {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+	min-height: 32px;
+	padding: 0 2px;
+	color: var(--text-1, #dbe7f2);
+	font-size: 10px;
+	line-height: 13px;
+}
+
+.fpanel-phone-live > svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	color: var(--ok, #4ade80);
+}
+
+.fpanel-peer {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+	max-width: 100%;
+	overflow: hidden;
+	height: 16px;
+	color: var(--text-3, #6c8198);
+	font-size: 9px;
+	letter-spacing: .04em;
+}
+
+.fpanel-peer > code {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-2, #9fb2c6);
+	font-family: var(--mono, "JetBrains Mono", ui-monospace, monospace);
+	font-size: 10px;
+	letter-spacing: 0;
+}
+
+.fpanel-phone-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	min-width: 0;
+	height: 18px;
+	color: var(--text-2, #9fb2c6);
+	font-size: 10px;
+}
+
+.fpanel-phone-row > .fpanel-row-side {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	flex: none;
+	color: var(--text-3, #6c8198);
+	font-size: 9px;
+	font-weight: 600;
+	letter-spacing: .06em;
+}
+
+.fpanel-phone-row > .fpanel-row-side[data-on="true"] {
+	color: var(--ok, #4ade80);
+}
+
+.fpanel-phone .fpanel-btn {
+	width: 100%;
+	height: 24px;
+	line-height: 24px;
+	font-size: 10px;
+}
+
+/* ================================================ RoomWallsPanel ======== */
+
+.fpanel-room {
+	display: grid;
+	gap: 2px;
+	padding: 0 var(--sp-2, 12px);
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.fpanel-room-row {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	height: var(--h-control, 28px);
+	min-width: 0;
+}
+
+/* "Absorption" is the longest label in the panel; 68 px fits it without an
+   ellipsis, and the number fields lose nothing they had. */
+.fpanel-room-row > .fpanel-row-label {
+	width: 68px;
+}
+
+.fpanel-room-range {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 22px;
+	margin: 0;
+	padding: 0;
+	color: var(--text-3, #6c8198);
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: .06em;
+}
+
+.fpanel-room-rt {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	height: var(--h-row, 24px);
+	color: var(--text-2, #9fb2c6);
+	font-size: 11px;
+}
+
+.fpanel-room-rt > .fpanel-row-value {
+	font-size: 11px;
+}

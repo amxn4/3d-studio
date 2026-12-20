@@ -1,0 +1,69 @@
+/* The one layer order. Imported first by main.jsx, so a component sheet that
+   opens @layer regions early cannot move regions below shell (#548 did). */
+@layer tokens, legacy, shell, regions;
+
+@layer tokens {
+	:root {
+		/* V2 surfaces: brightness steps separate regions without borders. */
+		--surface-0: #0b1118;
+		--surface-bar: #0e141d;
+		--surface-panel: #10161f;
+		--surface-raised: #141b25;
+		--surface-active: #1b2432;
+		--field: #0d1320;
+		--field-deep: #090f17;
+		--row-divider: rgba(255,255,255,.08);
+		--overlay: rgba(8,12,18,.78);
+		/* Hairline between viewport toolbar pills; brighter than --row-divider. */
+		--divider-strong: rgba(255,255,255,.12);
+
+		/* V2 text scale. */
+		--text-1: #dbe7f2;
+		--text-2: #9fb2c6;
+		--text-3: #6c8198;
+		--text-row: #c8d6e4;
+		--text-off: #4a5c6e;
+		--text-selected: #eaf1f8;
+
+		/* V2 accent roles and functional colours. */
+		--select: #38bdf8;
+		--select-tint: rgba(56,189,248,.14);
+		--on-select: #05121b;
+		--primary: #38bdf8;
+		--camera: #ffb27a;
+		--danger: #f87171;
+		--axis-x: #f87171;
+		--axis-y: #4ade80;
+		--axis-z: #38bdf8;
+		--ok: #4ade80;
+		/* The top bar's clay-coloured project swatch. */
+		--project-swatch: #38bdf8;
+
+		/* Track chips and sequencer clip fills. */
+		--chip-folder: #8a7a55;
+		--chip-mesh: #7e8b99;
+		--chip-cast: #4ade80;
+		--chip-camera: #ffb27a;
+		--chip-light: #fbbf24;
+		--chip-motion: #7dd3fc;
+		--clip-camera: #253243;
+		--clip-camera-alt: #1c2634;
+		--clip-body: #1b3a2c;
+		--clip-body-selected: #245140;
+		--clip-prompt: #1b2b3f;
+		--clip-prompt-text: #bcd6ea;
+
+		/* Compact editor geometry. */
+		--h-control: 28px;
+		--h-row: 24px;
+		--r-1: 4px;
+		--r-2: 6px;
+		--sp-1: 8px;
+		--sp-2: 12px;
+		--sp-3: 16px;
+
+		/* Self-hosted UI families with the existing Korean fallbacks retained. */
+		--sans: "IBM Plex Sans", "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+		--mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	}
+}

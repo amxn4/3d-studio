@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.dsh.phonecam",
+    "sha256_cert_fingerprints": ["ED:C2:68:7C:B5:2B:39:15:96:87:F0:AA:0D:DB:02:8C:1B:04:22:F1:F6:23:12:BE:EA:BA:BB:81:B5:24:76:C4"]
+  }
+}]

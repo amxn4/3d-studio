@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Camera Mode HUD</title>
+  <style>
+    :root {
+      --hud-bg: rgba(16, 16, 18, 0.72);
+      --hud-panel: rgba(24, 24, 27, 0.58);
+      --hud-border: rgba(255, 255, 255, 0.14);
+      --hud-active: rgba(255, 255, 255, 0.18);
+      --text-primary: rgba(255, 255, 255, 0.94);
+      --text-secondary: rgba(255, 255, 255, 0.55);
+      --rec-red: #e5484d;
+      --ios-amber: #ff9f0a;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #060607; /* Für Live-Overlay über deiner Engine auf transparent setzen */
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+    }
+
+    /* Dein 3D-Canvas liegt hier drunter */
+    #engine-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+    }
+
+    /* Kurzer Kamera-Blitz beim Foto machen */
+    .shutter-flash {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s ease-out;
+    }
+    .shutter-flash.flash {
+      opacity: 0.35;
+      transition: none;
+    }
+
+    /* HUD Wrapper */
+    .hud {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    /* =========================
+       TOP BAR
+    ========================= */
+    .top-bar {
+      pointer-events: auto;
+      height: 38px;
+      padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+      background: linear-gradient(180deg, rgba(14, 14, 16, 0.88) 0%, rgba(14, 14, 16, 0.65) 100%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 11.5px;
+      letter-spacing: 0.01em;
+    }
+
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      white-space: nowrap;
+    }
+
+    .btn-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: none;
+      border: none;
+      color: rgba(255, 255, 255, 0.82);
+      font-size: 12px;
+      cursor: pointer;
+      padding: 4px 2px;
+    }
+
+    .divider-v {
+      width: 1px;
+      height: 14px;
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .cam-title {
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .telemetry {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-variant-numeric: tabular-nums;
+      color: rgba(255, 255, 255, 0.86);
+      font-size: 11px;
+    }
+
+    .telemetry .lbl {
+      color: var(--text-secondary);
+      margin-right: 2px;
+    }
+
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      white-space: nowrap;
+    }
+
+    .lens-badge {
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 11px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .battery-icon {
+      display: flex;
+      align-items: center;
+      opacity: 0.85;
+    }
+
+    .rec-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--rec-red);
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .rec-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--rec-red);
+      box-shadow: 0 0 6px rgba(229, 72, 77, 0.7);
+    }
+
+    /* =========================
+       CENTER VIEWPORT & GRID
+    ========================= */
+    .viewport-area {
+      position: relative;
+      flex: 1;
+      width: 100%;
+    }
+
+    .grid-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .grid-line-v,
+    .grid-line-h {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.09);
+    }
+    .grid-line-v { top: 0; bottom: 0; width: 1px; }
+    .grid-line-h { left: 0; right: 0; height: 1px; }
+    .grid-v1 { left: 33.333%; }
+    .grid-v2 { left: 66.666%; }
+    .grid-h1 { top: 33.333%; }
+    .grid-h2 { top: 66.666%; }
+
+    .crosshair {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      transform: translate(-50%, -50%);
+    }
+    .crosshair::before,
+    .crosshair::after {
+      content: "";
+      position: absolute;
+      background: rgba(255, 255, 255, 0.35);
+    }
+    .crosshair::before { left: 50%; top: 0; bottom: 0; width: 1px; transform: translateX(-50%); }
+    .crosshair::after { top: 50%; left: 0; right: 0; height: 1px; transform: translateY(-50%); }
+
+    .crosshair.center {
+      width: 24px;
+      height: 24px;
+    }
+    .crosshair.center::before,
+    .crosshair.center::after {
+      background: rgba(255, 255, 255, 0.32);
+    }
+
+    .frame-brackets {
+      position: absolute;
+      top: 14px;
+      bottom: 14px;
+      left: max(96px, calc(env(safe-area-inset-left) + 74px));
+      right: max(106px, calc(env(safe-area-inset-right) + 86px));
+      pointer-events: none;
+    }
+
+    .bracket {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-color: rgba(255, 255, 255, 0.34);
+      border-style: solid;
+      border-width: 0;
+    }
+    .bracket.tl { top: 0; left: 0; border-top-width: 1.5px; border-left-width: 1.5px; border-top-left-radius: 6px; }
+    .bracket.tr { top: 0; right: 0; border-top-width: 1.5px; border-right-width: 1.5px; border-top-right-radius: 6px; }
+    .bracket.bl { bottom: 0; left: 0; border-bottom-width: 1.5px; border-left-width: 1.5px; border-bottom-left-radius: 6px; }
+    .bracket.br { bottom: 0; right: 0; border-bottom-width: 1.5px; border-right-width: 1.5px; border-bottom-right-radius: 6px; }
+
+    /* =========================
+       LEFT TOOLBAR
+    ========================= */
+    .left-toolbar {
+      pointer-events: auto;
+      position: absolute;
+      left: max(22px, calc(env(safe-area-inset-left) + 12px));
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px;
+      border-radius: 12px;
+      background: var(--hud-panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--hud-border);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .tool-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .tool-btn.active {
+      background: var(--hud-active);
+      border-color: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+
+    /* =========================
+       VIRTUAL JOYSTICKS (MOVE / LOOK)
+    ========================= */
+    .joystick {
+      pointer-events: auto;
+      position: absolute;
+      bottom: 18px;
+      width: 108px;
+      height: 108px;
+      border-radius: 50%;
+      background: radial-gradient(circle at center, rgba(255, 255, 255, 0.04) 0%, rgba(28, 28, 32, 0.65) 100%);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45), 0 6px 20px rgba(0, 0, 0, 0.35);
+      touch-action: none;
+    }
+
+    .joystick-move {
+      left: max(112px, calc(env(safe-area-inset-left) + 92px));
+    }
+
+    .joystick-look {
+      right: max(118px, calc(env(safe-area-inset-right) + 98px));
+    }
+
+    .joystick::before,
+    .joystick::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 96%;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.05);
+      pointer-events: none;
+    }
+    .joystick::before { transform: translate(-50%, -50%) rotate(45deg); }
+    .joystick::after { transform: translate(-50%, -50%) rotate(-45deg); }
+
+    .joy-dir {
+      position: absolute;
+      color: rgba(255, 255, 255, 0.42);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .joy-dir.up    { top: 7px; left: 50%; transform: translateX(-50%); }
+    .joy-dir.down  { bottom: 7px; left: 50%; transform: translateX(-50%); }
+    .joy-dir.left  { left: 7px; top: 50%; transform: translateY(-50%); }
+    .joy-dir.right { right: 7px; top: 50%; transform: translateY(-50%); }
+
+    .joy-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 48px;
+      height: 48px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.24), rgba(40, 40, 45, 0.85) 75%);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: rgba(255, 255, 255, 0.88);
+      pointer-events: none;
+    }
+
+    /* =========================
+       RIGHT IPHONE ZOOM WHEEL PANEL
+    ========================= */
+    .zoom-panel {
+      pointer-events: auto;
+      position: absolute;
+      right: max(18px, env(safe-area-inset-right));
+      top: 50%;
+      transform: translateY(-50%);
+      width: 68px;
+      padding: 8px 6px;
+      border-radius: 14px;
+      background: var(--hud-panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--hud-border);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .zoom-title {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      letter-spacing: 0.02em;
+    }
+
+    .zoom-step-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 14px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .zoom-step-btn:active {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* Das iPhone-artige Zoom-Rad */
+    .zoom-wheel-shell {
+      position: relative;
+      width: 100%;
+      height: 128px;
+      border-radius: 10px;
+      background: rgba(12, 12, 14, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: inset 0 10px 16px rgba(0, 0, 0, 0.45), inset 0 -10px 16px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+      touch-action: none;
+      cursor: ns-resize;
+    }
+
+    /* Sanfter Fade oben und unten wie beim iPhone-Rad */
+    .zoom-wheel-mask {
+      position: absolute;
+      inset: 0;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 24%, black 76%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, black 24%, black 76%, transparent 100%);
+    }
+
+    .zoom-wheel-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      will-change: transform;
+    }
+
+    .wheel-tick-row {
+      height: 10px;
+      display: flex;
+      align-items: center;
+      padding-left: 6px;
+      gap: 5px;
+    }
+
+    .wheel-tick {
+      width: 4px;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.28);
+      flex-shrink: 0;
+    }
+
+    .wheel-tick-row.major .wheel-tick {
+      width: 8px;
+      height: 1.5px;
+      background: rgba(255, 255, 255, 0.65);
+    }
+
+    .wheel-label {
+      font-size: 9.5px;
+      font-variant-numeric: tabular-nums;
+      color: rgba(255, 255, 255, 0.5);
+      transition: color 0.1s, transform 0.1s;
+    }
+
+    .wheel-tick-row.active-stop .wheel-label {
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    /* Fester Mittel-Indikator (kleine Nase + orangener iOS-Strich) */
+    .zoom-center-marker {
+      position: absolute;
+      left: -3px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      align-items: center;
+      pointer-events: none;
+      z-index: 3;
+    }
+    .zoom-center-tab {
+      width: 16px;
+      height: 14px;
+      border-radius: 4px;
+      background: rgba(34, 34, 38, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 2px;
+    }
+    .zoom-center-needle {
+      width: 10px;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--ios-amber);
+      box-shadow: 0 0 6px rgba(255, 159, 10, 0.65);
+    }
+
+    .fov-label {
+      font-size: 9.5px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================
+       BOTTOM BAR
+    ========================= */
+    .bottom-bar {
+      pointer-events: auto;
+      height: 44px;
+      padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+      background: linear-gradient(0deg, rgba(14, 14, 16, 0.9) 0%, rgba(14, 14, 16, 0.68) 100%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .timeline-section {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .timecode {
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .timecode .total {
+      color: var(--text-secondary);
+    }
+
+    .timeline-track {
+      position: relative;
+      width: 132px;
+      height: 16px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+    }
+    .timeline-rail {
+      width: 100%;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 2px;
+      position: relative;
+    }
+    .timeline-progress {
+      width: 34%;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.72);
+      border-radius: 2px;
+    }
+    .keyframe {
+      position: absolute;
+      top: 50%;
+      width: 6px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.85);
+      transform: translate(-50%, -50%) rotate(45deg);
+    }
+    .playhead-bar {
+      position: absolute;
+      top: 50%;
+      left: 34%;
+      width: 2px;
+      height: 10px;
+      background: #ffffff;
+      transform: translate(-50%, -50%);
+    }
+
+    .transport-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .transport-btn {
+      background: none;
+      border: none;
+      color: rgba(255, 255, 255, 0.82);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 4px;
+    }
+
+    /* Foto Shutter Button (weiß wie iPhone Kamera) */
+    .photo-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.08s ease;
+    }
+    .photo-btn::after {
+      content: "";
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.94);
+    }
+    .photo-btn:active {
+      transform: scale(0.88);
+    }
+
+    /* Record Button */
+    .record-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.6);
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .record-btn::after {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--rec-red);
+      transition: border-radius 0.15s, transform 0.15s;
+    }
+    .record-btn.recording::after {
+      border-radius: 2px;
+      transform: scale(0.85);
+    }
+
+    .mode-switcher {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 2px;
+      border-radius: 6px;
+    }
+
+    .mode-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .mode-btn.active {
+      background: rgba(255, 255, 255, 0.16);
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    @media (max-width: 780px) {
+      .telemetry { display: none; }
+      .timeline-track { width: 85px; }
+      .mode-btn { padding: 4px 6px; font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Dein 3D Engine Canvas -->
+  <canvas id="engine-canvas"></canvas>
+  <div class="shutter-flash" id="shutterFlash"></div>
+
+  <!-- Camera Mode HUD -->
+  <div class="hud">
+    <!-- TOP BAR -->
+    <header class="top-bar">
+      <div class="top-left">
+        <button class="btn-back" id="btnBack">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          Back
+        </button>
+        <div class="divider-v"></div>
+        <span class="cam-title" id="camTitle">Camera 01: Orbit View</span>
+        <div class="telemetry">
+          <span><span class="lbl">X:</span><span id="posX">-6.34 m</span></span>
+          <span><span class="lbl">Y:</span><span id="posY">-0.88 m</span></span>
+          <span><span class="lbl">Z:</span><span id="posZ">2.13 m</span></span>
+          <span>
+            <span class="lbl">Rotation:</span>
+            <span class="lbl">X</span> <span id="rotX">44.2°</span>&nbsp;&nbsp;
+            <span class="lbl">Y</span> <span id="rotY">-40.6°</span>&nbsp;&nbsp;
+            <span class="lbl">Z</span> <span id="rotZ">-76.7°</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <div class="lens-badge" id="topLensBadge">50 mm</div>
+        <div class="battery-icon" title="Battery">
+          <svg width="20" height="11" viewBox="0 0 24 12" fill="none">
+            <rect x="0.75" y="0.75" width="19.5" height="10.5" rx="2.2" stroke="rgba(255,255,255,0.6)" stroke-width="1.2"/>
+            <rect x="2.5" y="2.5" width="12" height="7" rx="1" fill="rgba(255,255,255,0.85)"/>
+            <path d="M22 4V8" stroke="rgba(255,255,255,0.6)" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="rec-status">
+          <span class="rec-dot"></span>
+          <span>REC • Live Preview</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- CENTER VIEWPORT OVERLAY -->
+    <main class="viewport-area">
+      <div class="grid-overlay" id="gridOverlay">
+        <div class="grid-line-v grid-v1"></div>
+        <div class="grid-line-v grid-v2"></div>
+        <div class="grid-line-h grid-h1"></div>
+        <div class="grid-line-h grid-h2"></div>
+
+        <div class="crosshair" style="left:33.333%; top:33.333%;"></div>
+        <div class="crosshair" style="left:66.666%; top:33.333%;"></div>
+        <div class="crosshair" style="left:33.333%; top:66.666%;"></div>
+        <div class="crosshair" style="left:66.666%; top:66.666%;"></div>
+        <div class="crosshair center" style="left:50%; top:50%;"></div>
+      </div>
+
+      <div class="frame-brackets">
+        <div class="bracket tl"></div>
+        <div class="bracket tr"></div>
+        <div class="bracket bl"></div>
+        <div class="bracket br"></div>
+      </div>
+
+      <!-- LEFT VERTICAL TOOLBAR -->
+      <aside class="left-toolbar" id="leftToolbar">
+        <button class="tool-btn active" data-tool="orbit" title="Orbit">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="3" x2="12" y2="21"/>
+            <ellipse cx="12" cy="12" rx="8" ry="3.6"/>
+            <polyline points="9 5 12 3 15 5"/>
+          </svg>
+        </button>
+        <button class="tool-btn" data-tool="move" title="Move">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/>
+            <polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/>
+            <line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/>
+          </svg>
+        </button>
+        <button class="tool-btn" data-tool="distance" title="Distance">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="6" x2="4" y2="18"/><line x1="20" y1="6" x2="20" y2="18"/>
+            <line x1="7" y1="12" x2="17" y2="12"/>
+            <polyline points="10 9 7 12 10 15"/><polyline points="14 9 17 12 14 15"/>
+          </svg>
+        </button>
+        <button class="tool-btn" data-tool="focus" title="Focus">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+        <button class="tool-btn" data-tool="light" title="Lighting">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+        </button>
+        <button class="tool-btn" data-tool="grid" title="Toggle Grid">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/>
+            <line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/>
+          </svg>
+        </button>
+        <button class="tool-btn" data-tool="layers" title="Layers">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 3 2 8 12 13 22 8 12 3"/>
+            <polyline points="2 12 12 17 22 12"/>
+            <polyline points="2 16 12 21 22 16"/>
+          </svg>
+        </button>
+      </aside>
+
+      <!-- MOVE JOYSTICK -->
+      <div class="joystick joystick-move" id="joyMove">
+        <span class="joy-dir up">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="18 15 12 9 6 15"/></svg>
+        </span>
+        <span class="joy-dir down">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </span>
+        <span class="joy-dir left">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </span>
+        <span class="joy-dir right">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </span>
+        <div class="joy-knob">MOVE</div>
+      </div>
+
+      <!-- LOOK JOYSTICK -->
+      <div class="joystick joystick-look" id="joyLook">
+        <span class="joy-dir up">
+          <svg width="8" height="8" viewBox="0 0 10 10" fill="currentColor"><polygon points="5,2 9,8 1,8"/></svg>
+        </span>
+        <span class="joy-dir down">
+          <svg width="8" height="8" viewBox="0 0 10 10" fill="currentColor"><polygon points="5,8 9,2 1,2"/></svg>
+        </span>
+        <span class="joy-dir left">
+          <svg width="8" height="8" viewBox="0 0 10 10" fill="currentColor"><polygon points="2,5 8,1 8,9"/></svg>
+        </span>
+        <span class="joy-dir right">
+          <svg width="8" height="8" viewBox="0 0 10 10" fill="currentColor"><polygon points="8,5 2,1 2,9"/></svg>
+        </span>
+        <div class="joy-knob">LOOK</div>
+      </div>
+
+      <!-- RIGHT IPHONE-STYLE ZOOM WHEEL -->
+      <aside class="zoom-panel">
+        <div class="zoom-title">Zoom</div>
+        <button class="zoom-step-btn" id="zoomIn">+</button>
+
+        <div class="zoom-wheel-shell" id="zoomWheel">
+          <div class="zoom-center-marker">
+            <div class="zoom-center-tab">
+              <div class="zoom-center-needle"></div>
+            </div>
+          </div>
+          <div class="zoom-wheel-mask">
+            <div class="zoom-wheel-track" id="zoomWheelTrack"></div>
+          </div>
+        </div>
+
+        <button class="zoom-step-btn" id="zoomOut">−</button>
+        <div class="fov-label" id="fovLabel">FOV 40°</div>
+      </aside>
+    </main>
+
+    <!-- BOTTOM BAR -->
+    <footer class="bottom-bar">
+      <div class="timeline-section">
+        <div class="timecode">
+          <span id="timeCurrent">00:08:12</span>
+          <span class="total"> / 00:24:00</span>
+        </div>
+        <div class="timeline-track" id="timelineTrack">
+          <div class="timeline-rail">
+            <div class="timeline-progress" id="timelineProgress"></div>
+            <div class="keyframe" style="left: 22%;"></div>
+            <div class="keyframe" style="left: 38%;"></div>
+            <div class="keyframe" style="left: 74%;"></div>
+            <div class="playhead-bar" id="playheadBar"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="transport-controls">
+        <button class="transport-btn" id="btnRewind" title="Skip Back">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg>
+        </button>
+        <button class="transport-btn" id="btnStepBack" title="Step Back">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg>
+        </button>
+        <button class="transport-btn" id="btnPlayPause" title="Play / Pause">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+        </button>
+        <button class="transport-btn" id="btnForward" title="Forward">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>
+        </button>
+
+        <!-- NEU: Foto Button + Record Button -->
+        <button class="photo-btn" id="btnPhoto" title="Take Photo"></button>
+        <button class="record-btn" id="btnRecord" title="Record Video"></button>
+      </div>
+
+      <div class="mode-switcher" id="modeSwitcher">
+        <button class="mode-btn active" data-mode="Orbit">Orbit</button>
+        <button class="mode-btn" data-mode="Free Look">Free Look</button>
+        <button class="mode-btn" data-mode="Pan">Pan</button>
+        <button class="mode-btn" data-mode="Walkthrough">Walkthrough</button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================
+    // ENGINE HOOKS – Hier an deine 3D-Engine andocken
+    // =========================================================
+    const CameraHUD = {
+      onMove: (x, y) => { /* x, y in [-1, 1] */ },
+      onLook: (x, y) => { /* x, y in [-1, 1] */ },
+      onZoom: (mm, fovDeg) => { /* Brennweite & FOV */ },
+      onPhoto: () => { /* z.B. canvas.toDataURL('image/png') */ },
+      onRecordToggle: (isRecording) => { /* Start/Stop Aufnahme */ },
+      onModeChange: (mode) => { /* 'Orbit' | 'Free Look' | 'Pan' | 'Walkthrough' */ },
+      onToolChange: (tool) => { /* Toolbar-Tool */ },
+      setTelemetry: ({ x, y, z, rx, ry, rz }) => {
+        if (x !== undefined) document.getElementById('posX').textContent = `${x.toFixed(2)} m`;
+        if (y !== undefined) document.getElementById('posY').textContent = `${y.toFixed(2)} m`;
+        if (z !== undefined) document.getElementById('posZ').textContent = `${z.toFixed(2)} m`;
+        if (rx !== undefined) document.getElementById('rotX').textContent = `${rx.toFixed(1)}°`;
+        if (ry !== undefined) document.getElementById('rotY').textContent = `${ry.toFixed(1)}°`;
+        if (rz !== undefined) document.getElementById('rotZ').textContent = `${rz.toFixed(1)}°`;
+      }
+    };
+
+    // =========================================================
+    // JOYSTICKS (Multi-Touch fähig)
+    // =========================================================
+    function setupJoystick(el, onChange) {
+      const knob = el.querySelector('.joy-knob');
+      const maxRadius = 28;
+      let activePointerId = null;
+
+      function update(clientX, clientY) {
+        const rect = el.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxRadius) {
+          dx = (dx / dist) * maxRadius;
+          dy = (dy / dist) * maxRadius;
+        }
+        knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        onChange(+(dx / maxRadius).toFixed(3), +(-dy / maxRadius).toFixed(3));
+      }
+
+      function reset() {
+        activePointerId = null;
+        knob.style.transform = 'translate(-50%, -50%)';
+        onChange(0, 0);
+      }
+
+      el.addEventListener('pointerdown', (e) => {
+        if (activePointerId !== null) return;
+        activePointerId = e.pointerId;
+        el.setPointerCapture(e.pointerId);
+        update(e.clientX, e.clientY);
+      });
+      el.addEventListener('pointermove', (e) => { if (e.pointerId === activePointerId) update(e.clientX, e.clientY); });
+      el.addEventListener('pointerup', (e) => { if (e.pointerId === activePointerId) reset(); });
+      el.addEventListener('pointercancel', (e) => { if (e.pointerId === activePointerId) reset(); });
+    }
+
+    setupJoystick(document.getElementById('joyMove'), (x, y) => CameraHUD.onMove(x, y));
+    setupJoystick(document.getElementById('joyLook'), (x, y) => CameraHUD.onLook(x, y));
+
+    // =========================================================
+    // IPHONE-STYLE ZOOM RAD (24mm - 200mm)
+    // =========================================================
+    const focalStops = [24, 35, 50, 85, 120, 200];
+    const ticksPerSegment = 4; // 4 Ticks zwischen jedem Major-Stop
+    const rowHeight = 10;      // px pro Tick-Zeile
+
+    const wheelShell = document.getElementById('zoomWheel');
+    const wheelTrack = document.getElementById('zoomWheelTrack');
+    const fovLabel = document.getElementById('fovLabel');
+    const topLensBadge = document.getElementById('topLensBadge');
+
+    // Skala aufbauen
+    const rows = [];
+    for (let i = 0; i < focalStops.length; i++) {
+      rows.push({ mm: focalStops[i], major: true });
+      if (i < focalStops.length - 1) {
+        for (let s = 1; s < ticksPerSegment; s++) {
+          const t = s / ticksPerSegment;
+          const mm = Math.round(focalStops[i] + (focalStops[i + 1] - focalStops[i]) * t);
+          rows.push({ mm, major: false });
+        }
+      }
+    }
+
+    wheelTrack.innerHTML = rows.map((r, idx) => `
+      <div class="wheel-tick-row ${r.major ? 'major' : ''}" data-idx="${idx}">
+        <span class="wheel-tick"></span>
+        ${r.major ? `<span class="wheel-label">${r.mm}mm</span>` : ''}
+      </div>
+    `).join('');
+
+    const rowEls = Array.from(wheelTrack.querySelectorAll('.wheel-tick-row'));
+    let wheelIndex = 2 * ticksPerSegment; // Start bei 50mm
+
+    function setWheelPosition(idx) {
+      wheelIndex = Math.max(0, Math.min(rows.length - 1, idx));
+      const shellMid = wheelShell.clientHeight / 2;
+      const offsetY = shellMid - (wheelIndex * rowHeight + rowHeight / 2);
+      wheelTrack.style.transform = `translateY(${offsetY}px)`;
+
+      // Aktuellen mm-Wert interpolieren
+      const lowIdx = Math.floor(wheelIndex);
+      const highIdx = Math.min(rows.length - 1, lowIdx + 1);
+      const frac = wheelIndex - lowIdx;
+      const mm = Math.round(rows[lowIdx].mm + (rows[highIdx].mm - rows[lowIdx].mm) * frac);
+
+      // FOV aus 35mm Vollformat-Äquivalent berechnen: 2 * atan(36 / (2 * mm))
+      const fov = Math.round((2 * Math.atan(36 / (2 * mm)) * 180) / Math.PI);
+
+      fovLabel.textContent = `FOV ${fov}°`;
+      topLensBadge.textContent = `${mm} mm`;
+
+      const nearestIdx = Math.round(wheelIndex);
+      rowEls.forEach((el, i) => el.classList.toggle('active-stop', i === nearestIdx));
+      CameraHUD.onZoom(mm, fov);
+    }
+
+    // Touch / Drag auf dem Rad
+    let wheelDragging = false;
+    let startY = 0;
+    let startIdx = 0;
+
+    wheelShell.addEventListener('pointerdown', (e) => {
+      wheelDragging = true;
+      startY = e.clientY;
+      startIdx = wheelIndex;
+      wheelShell.setPointerCapture(e.pointerId);
+    });
+
+    wheelShell.addEventListener('pointermove', (e) => {
+      if (!wheelDragging) return;
+      const dy = e.clientY - startY;
+      setWheelPosition(startIdx - dy / rowHeight);
+    });
+
+    wheelShell.addEventListener('pointerup', () => { wheelDragging = false; });
+    wheelShell.addEventListener('pointercancel', () => { wheelDragging = false; });
+
+    // Mausrad-Support (für Desktop-Test)
+    wheelShell.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      setWheelPosition(wheelIndex + Math.sign(e.deltaY) * 0.5);
+    }, { passive: false });
+
+    // + und - Buttons (zoomt zu den Haupt-Brennweiten)
+    document.getElementById('zoomIn').addEventListener('click', () => setWheelPosition(wheelIndex - ticksPerSegment));
+    document.getElementById('zoomOut').addEventListener('click', () => setWheelPosition(wheelIndex + ticksPerSegment));
+
+    // Initial rendern
+    requestAnimationFrame(() => setWheelPosition(wheelIndex));
+
+    // =========================================================
+    // FOTO & RECORD BUTTONS
+    // =========================================================
+    const shutterFlash = document.getElementById('shutterFlash');
+    document.getElementById('btnPhoto').addEventListener('click', () => {
+      shutterFlash.classList.add('flash');
+      requestAnimationFrame(() => {
+        setTimeout(() => shutterFlash.classList.remove('flash'), 25);
+      });
+      CameraHUD.onPhoto();
+    });
+
+    const btnRecord = document.getElementById('btnRecord');
+    let isRecording = false;
+    btnRecord.addEventListener('click', () => {
+      isRecording = !isRecording;
+      btnRecord.classList.toggle('recording', isRecording);
+      CameraHUD.onRecordToggle(isRecording);
+    });
+
+    // =========================================================
+    // TOOLBAR & MODES
+    // =========================================================
+    document.getElementById('leftToolbar').addEventListener('click', (e) => {
+      const btn = e.target.closest('.tool-btn');
+      if (!btn) return;
+      if (btn.dataset.tool === 'grid') {
+        const grid = document.getElementById('gridOverlay');
+        grid.style.display = grid.style.display === 'none' ? 'block' : 'none';
+      } else {
+        document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      }
+      CameraHUD.onToolChange(btn.dataset.tool);
+    });
+
+    document.getElementById('modeSwitcher').addEventListener('click', (e) => {
+      const btn = e.target.closest('.mode-btn');
+      if (!btn) return;
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('camTitle').textContent = `Camera 01: ${btn.dataset.mode} View`;
+      CameraHUD.onModeChange(btn.dataset.mode);
+    });
+  </script>
+</body>
+</html>

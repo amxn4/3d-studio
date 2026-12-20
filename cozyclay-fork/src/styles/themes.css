@@ -1,0 +1,308 @@
+/* Studio themes (#570). tokens.css keeps the v2 base values; a theme on
+   <html data-theme> restates them in the shell layer, which outranks both the
+   token layer and the legacy :root aliases, so every region and body-level
+   popover follows the one choice. */
+@layer tokens, legacy, shell, regions;
+
+@layer shell {
+	:root[data-theme] {
+		/* Floating-panel geometry shared by both themes. */
+		--float-gap: 3px;
+		--float-radius: 10px;
+		--capsule-radius: 20px;
+		--float-head: 48px;
+		--sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "IBM Plex Sans", "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
+		--mono: "SF Mono", ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, monospace;
+		/* Shell popovers (project menu, dropdowns, Outliner context menu): one
+		   solid surface and one layer above every panel and rail. They are
+		   portaled to <body> and exclusive (src/popover.js), so the open one is
+		   always on top. The top bar's menus use the same layer. */
+		--z-popover: 90;
+		--popover-surface: var(--surface-raised);
+		--popover-border: var(--row-divider);
+		--popover-radius: var(--r-2, 6px);
+		--popover-blur: none;
+		--popover-shadow: 0 8px 24px rgba(0,0,0,.45);
+		/* Aliases a few region sheets already read but nothing defined, so their
+		   #fff fallback never showed a white pill in the dark theme. */
+		--surface: var(--surface-raised);
+		--surface-2: var(--surface-raised);
+		--surface-field: var(--field);
+		/* Text on a filled accent / primary surface (cyan in dark, blue in light). */
+		--on-primary: var(--on-select);
+	}
+
+	/* Dark: the 3D Sound Studio palette. Deep blue-black surfaces, a cyan
+	   accent for anything active (selection, playhead, primary buttons) and a
+	   copper second accent for camera work. Values mirror the target app:
+	   background #0b1118, panels #111823 -> #0d121a under a 4% white wash,
+	   hairlines at 8% and 12% white, text #dbe7f2 / #9fb2c6 / #6c8198. */
+	:root[data-theme="dark"] {
+		color-scheme: dark;
+
+		/* Surfaces: brightness steps separate the regions without borders. */
+		--surface-0: #0b1118;
+		--surface-bar: #0e141d;
+		--surface-panel: #10161f;
+		--surface-raised: #141b25;
+		--surface-active: #1b2432;
+		--field: #0d1320;
+		--field-deep: #090f17;
+		--row-divider: rgba(255,255,255,.08);
+		--divider-strong: rgba(255,255,255,.12);
+		--overlay: rgba(8,12,18,.78);
+
+		/* Text scale: primary, secondary, dimmed. */
+		--text-1: #dbe7f2;
+		--text-2: #9fb2c6;
+		--text-3: #6c8198;
+		--text-row: #c8d6e4;
+		--text-off: #4a5c6e;
+		--text-selected: #eaf1f8;
+
+		/* Accents: cyan is the studio accent, copper the second one. */
+		--select: #38bdf8;
+		--select-tint: rgba(56,189,248,.14);
+		--select-text: #7dd3fc;
+		--on-select: #05121b;
+		--on-accent: var(--on-select);
+		--primary: #38bdf8;
+		--primary-fill: linear-gradient(180deg, #4cc7fb, #2196d1);
+		--camera: #ffb27a;
+		--project-swatch: #38bdf8;
+		--danger: #f87171;
+		--ok: #4ade80;
+		--warn: #fbbf24;
+		--axis-x: #f87171;
+		--axis-y: #4ade80;
+		--axis-z: #38bdf8;
+
+		/* Track chips and sequencer clip fills. */
+		--chip-folder: #8b7a55;
+		--chip-mesh: #8497a8;
+		--chip-cast: #4ade80;
+		--chip-camera: #ffb27a;
+		--chip-light: #fbbf24;
+		--chip-motion: #7dd3fc;
+		--clip-camera: #253243;
+		--clip-camera-alt: #1c2634;
+		--clip-body: #1b3a2c;
+		--clip-body-selected: #245140;
+		--clip-prompt: #1b2b3f;
+		--clip-prompt-text: #bcd6ea;
+
+		/* Floating panels: the target app's gradient under a 4% white wash. */
+		--glass-panel: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.015) 34%, rgba(0,0,0,.16) 72%, rgba(0,0,0,.3)),
+			linear-gradient(180deg, #111823 0%, #0d121a 100%);
+		--glass-text-panel: var(--glass-panel);
+		/* The dock's flat fill: the columns' mid-tone, no top-to-bottom ramp. */
+		--glass-text-panel-flat: rgba(15,21,30,.97);
+		/* The gutters around the panels: the darkest tone, so every edge closes on it. */
+		--shell-frame: #0b1118;
+		/* Floating chrome (menu bar, mode switch, tool rail) is matte: one flat
+		   fill and a hairline, no gloss, no blur. */
+		--glass-capsule: #121a24;
+		--glass-blur: blur(40px) saturate(1.6);
+		--capsule-blur: none;
+		--panel-shadow-outer: 0 0 0 1px rgba(255,255,255,.07), 0 1px 1px rgba(0,0,0,.4), 0 20px 50px -14px rgba(0,0,0,.7);
+		--panel-shadow-inset: inset 0 1px 0 rgba(255,255,255,.06), inset 0 0 0 1px rgba(255,255,255,.03), inset 0 -1px 0 rgba(0,0,0,.6), inset 0 -24px 36px -18px rgba(0,0,0,.55);
+		--panel-shadow: var(--panel-shadow-outer), var(--panel-shadow-inset);
+		--capsule-shadow: 0 0 0 1px rgba(255,255,255,.07), inset 0 1px 0 rgba(255,255,255,.04);
+		--grip: rgba(255,255,255,.14);
+		--grip-hover: rgba(255,255,255,.4);
+		/* Popovers and menus sit one step above the panels and stay opaque. */
+		--popover-surface: #141b25;
+		--popover-blur: none;
+		--popover-shadow: 0 8px 24px rgba(0,0,0,.55);
+
+		/* Panel interiors (glass-regions.css). */
+		--label: #8fa3b8;
+		--text-soft: #c8d6e4;
+		--field-fill: rgba(255,255,255,.05);
+		--card-fill: rgba(255,255,255,.04);
+		--card-ring: 0 0 0 1px rgba(255,255,255,.08), inset 0 1px 0 rgba(255,255,255,.03);
+		--chip-fill: rgba(255,255,255,.06);
+		--hairline: rgba(255,255,255,.08);
+		--seg-on: rgba(56,189,248,.18);
+		--seg-on-shadow: 0 1px 2px rgba(0,0,0,.45), 0 0 0 .5px rgba(56,189,248,.25);
+		--seg-on-text: #eaf1f8;
+		--row-sel-bg: rgba(56,189,248,.16);
+		--row-sel-text: #eaf1f8;
+		--row-sel-icon: #38bdf8;
+		--row-sel-meta: #9fb2c6;
+		--tile-fill: rgba(255,255,255,.04);
+		--tile-sel-fill: rgba(56,189,248,.14);
+		--tile-sel-ring: inset 0 0 0 1.5px rgba(56,189,248,.7);
+		--tile-stroke: #dbe7f2;
+		--tile-label: #9fb2c6;
+		--snap-on-fill: rgba(56,189,248,.18);
+		--frame-well: #080d14;
+		/* Scrollbar track: a hairline wash, not a warm stripe. */
+		--scroll-track: rgba(255,255,255,.03);
+
+		/* The legacy sheet's neutral literals (--lg-*, styles.css) resolve to
+		   these instead of their old grey fallbacks. */
+		--lg-ink-rgb: 255,255,255;
+		--lg-2c2c2c: #141b25;
+		--lg-1a1a1a: #0f1620;
+		--lg-232323: #111a24;
+		--lg-1e1e1e: #0e161f;
+		--lg-2a2a2a: #16202c;
+		--lg-101013: #0b1118;
+		--lg-11151e: #0b1118;
+		--lg-3c3c3c: #223040;
+		--lg-383838: #1d2937;
+		--lg-424242: #26333f;
+		--lg-4a4a4a: #33424f;
+		--lg-3f3f3f: #212e3b;
+		--lg-5c5c5c: #465868;
+		--lg-d2d2d2: #dbe7f2;
+		--lg-9a9a9a: #9fb2c6;
+		--lg-c4c4c4: #c8d6e4;
+	}
+
+	/* Light: translucent glass over a neutral window, system-blue accent. */
+	:root[data-theme="light"] {
+		color-scheme: light;
+		--surface-0: #eaeaed;
+		--surface-bar: #f4f4f6;
+		--surface-panel: #f7f7f9;
+		--surface-raised: #ffffff;
+		--popover-surface: rgba(255,255,255,.96);
+		--popover-blur: blur(24px) saturate(1.6);
+		--popover-shadow: 0 10px 30px rgba(30,32,40,.16), 0 1px 3px rgba(30,32,40,.08);
+		--surface-active: #e4e4e9;
+		--field: #ececf0;
+		--field-deep: #e6e6eb;
+		--row-divider: #e2e2e7;
+		--overlay: rgba(252,252,253,.66);
+		--divider-strong: #d2d2d8;
+
+		--text-1: #1d1d1f;
+		--text-2: #6e6e73;
+		--text-3: #86868b;
+		--text-row: #3a3a3c;
+		--text-off: #aeaeb2;
+		--text-selected: #000;
+
+		--select: #0a6ee0;
+		--select-tint: rgba(0,122,255,.14);
+		--select-text: #0060d6;
+		--on-select: #fff;
+		--primary: #0a6ee0;
+		--primary-fill: #0a6ee0;
+		--camera: #7d6fae;
+		--danger: #d1343a;
+		--axis-x: #e5484d;
+		--axis-y: #30a46c;
+		--axis-z: #2f6fd6;
+		--ok: #30a46c;
+		--project-swatch: #0a6ee0;
+
+		--chip-folder: #a2845e;
+		--chip-mesh: #8e8e93;
+		--chip-cast: #34c759;
+		--chip-camera: #8e5cf6;
+		--chip-light: #c9a227;
+		--chip-motion: #5e8ef0;
+		--clip-camera: #e5e1ed;
+		--clip-camera-alt: #ece9f3;
+		--clip-body: #d9e4dc;
+		--clip-body-selected: #c9dbcf;
+		--clip-prompt: #e9efea;
+		--clip-prompt-text: #3a5241;
+
+		/* The shell frame (shell.css, the gutters around the panels) sits a
+		   step under the panels, so their edges read against it. */
+		--shell-frame: #e8e9ed;
+		--glass-panel: rgba(250,250,252,.74);
+		--glass-text-panel: rgba(250,250,252,.82);
+		--glass-text-panel-flat: rgba(250,250,252,.82);
+		--glass-capsule: #f3f3f5;
+		--glass-blur: blur(40px) saturate(1.6);
+		--capsule-blur: none;
+		/* A crisp hairline and a short shadow: on the near-white frame a wide,
+		   faint shadow left every panel edge a blur. */
+		--panel-shadow-outer: 0 0 0 1px rgba(30,32,40,.09), 0 1px 2px rgba(30,32,40,.06), 0 6px 18px -10px rgba(30,32,40,.18);
+		--panel-shadow-inset: inset 0 .5px 0 rgba(255,255,255,.95);
+		--panel-shadow: var(--panel-shadow-outer), var(--panel-shadow-inset);
+		--capsule-shadow: 0 0 0 1px rgba(30,32,40,.08);
+		--grip: rgba(30,32,40,.14);
+		--grip-hover: rgba(30,32,40,.4);
+
+		--label: #86868b;
+		--text-soft: #3a3a3c;
+		--field-fill: rgba(30,32,40,.05);
+		--card-fill: rgba(255,255,255,.62);
+		--card-ring: 0 0 0 .5px rgba(30,32,40,.08);
+		--chip-fill: rgba(30,32,40,.06);
+		--hairline: rgba(30,32,40,.07);
+		--seg-on: #fff;
+		--seg-on-shadow: 0 1px 2px rgba(30,32,40,.12), 0 0 0 .5px rgba(30,32,40,.06);
+		--seg-on-text: #0060d6;
+		--row-sel-bg: #0a6ee0;
+		--row-sel-text: #fff;
+		--row-sel-icon: #fff;
+		--row-sel-meta: rgba(255,255,255,.75);
+		--tile-fill: rgba(30,32,40,.04);
+		--tile-sel-fill: rgba(0,122,255,.08);
+		--tile-sel-ring: inset 0 0 0 1.5px #007aff;
+		--tile-stroke: #3a3a3c;
+		--tile-label: #6e6e73;
+		--snap-on-fill: rgba(0,122,255,.1);
+		--frame-well: #131315;
+		/* The light theme's warm scrollbar track, kept as it was. */
+		--scroll-track: rgba(231, 181, 87, .16);
+
+		/* Legacy literals in styles.css read these (dark keeps each fallback). */
+		--lg-ink-rgb: 30,32,40;
+		--lg-2c2c2c: #ffffff;
+		--lg-1a1a1a: #f2f2f5;
+		--lg-232323: #f6f6f8;
+		--lg-1e1e1e: #f4f4f6;
+		--lg-2a2a2a: #eeeef1;
+		--lg-101013: #f4f4f6;
+		--lg-11151e: #f4f4f6;
+		--lg-3c3c3c: #d8d8de;
+		--lg-383838: #dcdce2;
+		--lg-424242: #d0d0d6;
+		--lg-4a4a4a: #c8c8cf;
+		--lg-3f3f3f: #d4d4da;
+		--lg-5c5c5c: #b8b8c0;
+		--lg-d2d2d2: #3a3a3c;
+		--lg-9a9a9a: #6e6e73;
+		--lg-c4c4c4: #48484a;
+	}
+
+	/* Dark: the Agent keeps the studio's cyan accent, one step muted so it does
+	   not compete with the canvas; the on-toggles keep the same ink. */
+	:root[data-theme="dark"] .app[data-shell="glass"] .studio-agent-inspector {
+		--select: #38bdf8;
+		--select-tint: rgba(56,189,248,.14);
+		--on-select: #05121b;
+	}
+
+	/* The Agent keeps its own palette (src/workflow/agent-panel.css); inside
+	   the studio shell it follows the theme instead. */
+	:root[data-theme] .app[data-shell="glass"] .studio-agent-inspector {
+		--agent-bg: transparent;
+		--agent-bg-raised: var(--surface-raised);
+		--agent-bg-sunken: var(--field);
+		--agent-bubble: var(--select-tint);
+		--agent-border: var(--row-divider);
+		--agent-border-strong: var(--divider-strong);
+		--agent-border-focus: var(--select);
+		--agent-text: var(--text-1);
+		--agent-text-muted: var(--text-2);
+		--agent-text-dim: var(--text-3);
+		--agent-accent: var(--select);
+		--agent-accent-deep: var(--select);
+		--agent-accent-edge: var(--select);
+		--agent-accent-text: var(--on-select);
+		--agent-chrome: transparent;
+		--agent-panel: var(--surface-raised);
+		--agent-hover: var(--surface-active);
+		--agent-text-soft: var(--text-row);
+		--agent-text-strong: var(--text-1);
+	}
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-clay/
+.gradle/
+app/build/
+.wrangler/
+public/clay/
+public/download/*.zip
+*.log
+.DS_Store
