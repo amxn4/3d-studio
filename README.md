@@ -66,3 +66,19 @@ See `HANDOVER.md`, especially:
 
 - No API keys, `.env` files or `indexnow.key` are included; ELEVENLABS keys stay in Cloudflare Secrets.
 - CozyClay is AGPL-3.0-or-later. This repo is a modified fork; keep attribution and source-offer obligations intact.
+
+
+## Latest integration (20.12.2026)
+
+The external review fixes were merged and tested:
+
+- Quaternion tracking (`__nativeRotationVector` + screen angle), shortest-arc SLERP, wrap bugs fixed.
+- Stab / Walk controls; Walk now integrates steps in world space (`walkX`/`walkZ`), so turning after walking no longer teleports sideways.
+- Roll is passed through to the shot camera (`rotZ` → `look.current.roll`).
+- Pair dialog is now outside `.hud` (visible in portrait too), PAUSE/WEITER chip, PAIR chip and disconnect button.
+- Phone mode root overrides + safe-area CSS; frame brackets fixed.
+- Phone uses a separate unreliable `"pose"` PeerJS channel; frames are 854×480 @ q0.58 / 90 ms with backpressure.
+- `MainActivity`: display-cutout fullscreen, deferred WebView camera permission, sensors survive onResume, rotation vector throttled to ~60 Hz.
+- Verified live: HUD at `?camera=1` loads with no page errors, top bar fits at 900 px, fake-camera QR scan decodes `ABCD1234`, portrait pair card visible, PAUSE/WEITER toggles.
+
+Native ARCore (`com.google.ar:core` → `Session.update()` → `__nativeArPose`) is still the remaining APK item.

@@ -57,10 +57,18 @@ export default function PhoneCardSlot({ onClose }) {
 			// proves works across mobile NAT. A JPEG per tick is coarse but it is
 			// the difference between "connected" and "looking through the camera".
 			const small = document.createElement("canvas");
-			small.width = 640;
-			small.height = 360;
+			small.width = 854;
+			small.height = 480;
 			const ctx2d = small.getContext("2d");
 			if (!ctx2d) return;
+			if (stateTimer) { clearInterval(stateTimer); stateTimer = 0; }
+			if (frameTimer) { clearInterval(frameTimer); frameTimer = 0; }
+			// Keep the viewfinder width fixed and let height follow the stage's aspect.
+			const fitFrame = (sourceW, sourceH) => {
+				if (!sourceW || !sourceH) return;
+				const h = Math.max(1, Math.round((small.width * sourceH) / sourceW));
+				if (small.height !== h) small.height = h;
+			};
 			// State back to the phone: the readout and transport bar are live data,
 			// not decoration, so they ride the same channel as the frames.
 			stateTimer = window.setInterval(() => {
@@ -72,20 +80,21 @@ export default function PhoneCardSlot({ onClose }) {
 				const conn = connRef.current;
 				if (!conn || !conn.open || frameBusy) return;
 				const channel = conn.dataChannel;
-				if (channel && channel.bufferedAmount > 250000) return;
+				if (channel && channel.bufferedAmount > 160000) return;
 				const w = canvas.width || canvas.clientWidth;
 				const h = canvas.height || canvas.clientHeight;
 				if (!w || !h) return;
 				frameBusy = true;
 				try {
+					fitFrame(w, h);
 					ctx2d.drawImage(canvas, 0, 0, small.width, small.height);
-					conn.send({ type: "frame", img: small.toDataURL("image/jpeg", 0.5) });
+					conn.send({ type: "frame", img: small.toDataURL("image/jpeg", 0.58) });
 				} catch {
 					/* a lost context misses one frame, the next tick retries */
 				} finally {
 					frameBusy = false;
 				}
-			}, 120);
+			}, 90);
 		};
 		(() => {
 			const pairCode = makePairCode();
@@ -104,8 +113,10 @@ export default function PhoneCardSlot({ onClose }) {
 				setStatus({ connected: false, message: "Warte auf Handy" });
 			});
 			peer.on("connection", (conn) => {
-				connRef.current = conn;
+				const isPoseChannel = conn.label === "pose";
+				if (!isPoseChannel) connRef.current = conn;
 				conn.on("open", () => {
+					if (isPoseChannel) return;
 					setStatus({ connected: true, message: "Handy verbunden" });
 					// Unreal's VCam model: the phone shows the live scene, the
 					// scene follows the phone. The stage canvas is the viewfinder.
@@ -118,7 +129,9 @@ export default function PhoneCardSlot({ onClose }) {
 						window.dispatchEvent(new CustomEvent("cozyclay:phone-command", { detail: data }));
 					}
 				});
-				conn.on("close", () => setStatus({ connected: false, message: "Getrennt" }));
+				if (!isPoseChannel) {
+					conn.on("close", () => setStatus({ connected: false, message: "Getrennt" }));
+				}
 			});
 			peer.on("error", (error) => {
 				const type = String(error?.type ?? "Fehler");

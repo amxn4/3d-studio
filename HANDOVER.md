@@ -194,3 +194,18 @@ Zum APK-Stand: Die aktuelle `MainActivity` ist eingebaut und gebaut; im APK fehl
 - `window.__nativeArPose(x,y,z,qx,qy,qz,qw)` ist im HUD definiert; rechnet relative Quaternion → Yaw/Pitch (forward-Vektor) und verschiebt die Position in die Basis-/Kamera-Achsen, dann geht sie über den bestehenden `pose`-Kanal an `PhoneCameraDriver` (dort `source:"arcore"`, ohne Stab/Walk).
 - Debug/QA: `window.__phone` liefert jetzt zusätzlich `stepQueue`, `walkOffset`, `stabOn`, `walkOn`, `arcore`. Test-Screenshot unter `/workspace/hud-stabwalk.jpg` (HUD mit Pair-Karte + Kalibrierungsmenü).
 - **Weiter offen:** native ARCore-Session in der APK. `MainActivity` registriert Rotation + Linearbeschleunigung, aber kein `Session`/`Frame`; `__nativeArPose` wird daher noch nicht aufgerufen. Dafür fehlen `com.google.ar:core`-Dependency, Manifest `uses-feature camera.ar`/`meta-data`, Permission-Flow, ARCore-Session + Pose-Schleife und ein Gerätetest auf dem Pixel 11.
+
+
+## 13. Nachtrag 3 (20.12.) – externe Review-Fixes eingebaut
+
+Die vom zweiten Agenten gelieferten Fixes wurden übernommen und live gebaut:
+
+- `PhonePage.jsx` (komplett ersetzt): Quaternion-Tracking via `__nativeRotationVector` + `screen.orientation.angle`, shortest-arc SLERP, Stab/Walk mit **world-space** Schritten (`walkX`/`walkZ`), Roll, Pause/Weiter, Pair-Button + Pair-Dialog **außerhalb** `.hud` (auch Hochformat), Inv Yaw/Pitch/Roll, unreliable Pose-Kanal, jsQR `attemptBoth`; `window.__phone` QA-Getter erweitert.
+- `PhoneCameraDriver.jsx` (komplett ersetzt): Roll-Support, world-space Walk-Translation, ARCore-/Joystick-Translation, 20-ms-Gate.
+- `App.jsx`: `setShotCameraTransform` übernimmt `rotZ` in `look.current.roll` und setzt `cam.rotation.set(pitch, yaw, roll)`.
+- `main.jsx`: Phone-Erkennung zusätzlich per `window.AndroidSensors` / Coarse-Pointer ≤ 960 px (Desktop erzwingbar mit `?desktop=1`); `data-phone-hud` wird gesetzt.
+- `PhoneCardSlot.jsx`: zwei Kanäle (control reliable + pose unreliable label `"pose"`), Frames 854×480 mit dynamischem Seitenverhältnis, 90 ms, q0.58, 160 kB Backpressure; pose/command werden auf beiden Kanälen verarbeitet.
+- `phoneHud.css`: Phone-Root-Overrides (100dvw/dvh, overflow hidden), `.frame-brackets` an echte Ränder, Safe-Area für Top-/Bottom-Bar, `.cam-pair` fixed/z-index 50, Pause-/Disconnect-/Invert-Styles, Recording-/Paused-Indikatoren.
+- `MainActivity.java`: Display-Cutout-Fullscreen (ShortEdges), `pendingWebPermission` + `onRequestPermissionsResult`, `shouldTrack` + register/unregister + `onResume`, Rotation-Vektor auf ~60 Hz gedrosselt; Linearbeschleunigung bleibt für Walk.
+- **Getestet:** HUD `?camera=1` lädt fehlerfrei, keine Page-Errors; Top-Bar passt bei 900 px; QR-Scan mit Fake-Kamera erkennt `ABCD1234`; Pair-Dialog im Hochformat sichtbar (`.hud` hidden, `.cam-pair` fixed); PAUSE/WEITER setzt `window.__phone.paused` korrekt.
+- **Weiterhin offen:** native ARCore-Session in der APK (`com.google.ar:core` → `__nativeArPose`), Gerätetest Pixel 11, PeerJS-Frames auf echtem Gerät, Gamepad-Move, echte Objekt-Audios, einheitliche Engine.

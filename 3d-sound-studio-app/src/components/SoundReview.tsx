@@ -25,7 +25,7 @@ export function SoundReview({ candidates, busy, onDecision, onAcceptAll, onDismi
         <span className="text-[11px] font-semibold text-[#e8eef6]">Klang-Prüfung</span>
         <span className="text-[9.5px] text-[#6e8196]">{reviewPromptText(summary)}</span>
         <span className="flex-1" />
-        {summary.accepted > 0 && (
+        {(summary.accepted > 0 || summary.ready > 0) && (
           <button
             type="button"
             onClick={onAcceptAll}

@@ -5,15 +5,13 @@ import { PHONE_EVENT } from "./PhoneCardSlot.jsx";
 
 /* The phone as a free camera, the way Unreal's VCam works: the phone's pose is
    the camera's pose, in six degrees of freedom.
-     - yaw / pitch  → where the camera looks (rotation)
-     - x / y / z    → where the camera stands (translation, room scale)
-   Nothing is locked to a pivot: walking with the phone walks the camera, lifting
-   it lifts the camera, and turning it turns the view. A recentre is there for
-   when the phone drifted somewhere unusable. */
-const MAX_MOVE_M = 12;      // how far the phone may walk the camera from its start
-const MAX_YAW_DEG = 170;    // a full turn is fine; past this the base is re-seeded
-const PITCH_LIMIT = 60;
-const MIN_INTERVAL_MS = 30;
+     - yaw / pitch / roll → where the camera looks (rotation, YXZ)
+     - x / y / z          → joystick + local ARCore translation
+     - walkX / walkZ      → world-space step integration (no arc swing on turn!) */
+const MAX_MOVE_M = 20;
+const PITCH_LIMIT = 80;
+const ROLL_LIMIT = 75;
+const MIN_INTERVAL_MS = 20;
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const wrap = (value) => ((value + 540) % 360) - 180;
@@ -45,14 +43,7 @@ export default function PhoneCameraDriver() {
 			if (now - lastRef.current < MIN_INTERVAL_MS) return;
 			lastRef.current = now;
 
-			// First packet (or after a recentre) is the reference: phone pose 0
-			// maps to wherever the camera stands right now.
 			if (!baseRef.current) {
-				// First packet: the phone becomes the operator's eye. CozyClay's own
-				// look-through sets the shot camera as the drawn camera, so the picture
-				// follows the pose instead of the mouse orbit. The shot camera is first
-				// placed exactly where the current view already is, so the switch is
-				// seamless instead of jumping somewhere else.
 				const active = typeof window !== "undefined" ? window.__cozyclay?.activeCam : null;
 				const readout = readoutRef.current?.() ?? {};
 				const transform = readout.transform ?? {};
@@ -62,6 +53,7 @@ export default function PhoneCameraDriver() {
 					z: transform.z ?? 4,
 					yaw: transform.yaw ?? 0,
 					pitch: transform.pitch ?? 0,
+					roll: transform.roll ?? 0,
 				};
 				if (active && active.position) {
 					const direction = new THREE.Vector3();
@@ -71,9 +63,10 @@ export default function PhoneCameraDriver() {
 						y: active.position.y,
 						z: active.position.z,
 						yaw: (Math.atan2(-direction.x, -direction.z) * 180) / Math.PI,
-						pitch: (Math.asin(Math.max(-1, Math.min(1, direction.y))) * 180) / Math.PI,
+						pitch: (Math.asin(clamp(direction.y, -1, 1)) * 180) / Math.PI,
+						roll: ((active.rotation?.z ?? 0) * 180) / Math.PI,
 					};
-					setShotCameraTransform({ ...origin, rot: origin.yaw, rotX: origin.pitch });
+					setShotCameraTransform({ ...origin, rot: origin.yaw, rotX: origin.pitch, rotZ: origin.roll });
 				}
 				enterShotLook?.();
 				baseRef.current = { ...pose };
@@ -84,14 +77,22 @@ export default function PhoneCameraDriver() {
 			const base = baseRef.current;
 			const origin = originRef.current;
 			const dYaw = wrap(pose.yawDeg - (base.yawDeg || 0));
-			const dPitch = clamp((pose.pitchDeg || 0) - (base.pitchDeg || 0), -PITCH_LIMIT, PITCH_LIMIT);
-			// Translation in metres: the phone reports them already in metres.
+			const dPitch = clamp(wrap((pose.pitchDeg || 0) - (base.pitchDeg || 0)), -PITCH_LIMIT, PITCH_LIMIT);
+			const dRoll = clamp(wrap((pose.rollDeg || 0) - (base.rollDeg || 0)), -ROLL_LIMIT, ROLL_LIMIT);
+
 			const dx = clamp((pose.x || 0) - (base.x || 0), -MAX_MOVE_M, MAX_MOVE_M);
 			const dy = clamp((pose.y || 0) - (base.y || 0), -4, 4);
 			const dz = clamp((pose.z || 0) - (base.z || 0), -MAX_MOVE_M, MAX_MOVE_M);
 
-			// Phone axes → world axes. The phone's forward is its -Z, so walking
-			// toward the target moves the camera forward along its own heading.
+			const dWalkX = pose.worldWalk ? clamp((pose.walkX || 0) - (base.walkX || 0), -MAX_MOVE_M, MAX_MOVE_M) : 0;
+			const dWalkZ = pose.worldWalk ? clamp((pose.walkZ || 0) - (base.walkZ || 0), -MAX_MOVE_M, MAX_MOVE_M) : 0;
+
+			const originYawRad = (origin.yaw * Math.PI) / 180;
+			const oCos = Math.cos(originYawRad);
+			const oSin = Math.sin(originYawRad);
+			const worldWalkX = oCos * dWalkX + oSin * dWalkZ;
+			const worldWalkZ = -oSin * dWalkX + oCos * dWalkZ;
+
 			const heading = ((origin.yaw + dYaw) * Math.PI) / 180;
 			const forwardX = -Math.sin(heading);
 			const forwardZ = -Math.cos(heading);
@@ -99,23 +100,13 @@ export default function PhoneCameraDriver() {
 			const rightZ = -Math.sin(heading);
 
 			setShotCameraTransform({
-				x: clamp(origin.x + rightX * dx + forwardX * dz, -30, 30),
+				x: clamp(origin.x + rightX * dx + forwardX * dz + worldWalkX, -30, 30),
 				y: clamp(origin.y + dy, 0.12, 20),
-				z: clamp(origin.z + rightZ * dx + forwardZ * dz, -30, 30),
+				z: clamp(origin.z + rightZ * dx + forwardZ * dz + worldWalkZ, -30, 30),
 				rot: origin.yaw + dYaw,
 				rotX: clamp(origin.pitch + dPitch, -PITCH_LIMIT, PITCH_LIMIT),
+				rotZ: clamp(origin.roll + dRoll, -ROLL_LIMIT, ROLL_LIMIT),
 			});
-
-			// Past a half turn, re-seed so the phone never hits a wall of angle.
-			if (Math.abs(dYaw) > MAX_YAW_DEG) {
-				baseRef.current = { ...pose };
-				const readout = readoutRef.current?.() ?? {};
-				const transform = readout.transform ?? {};
-				originRef.current = {
-					x: transform.x ?? 0, y: transform.y ?? 1.6, z: transform.z ?? 4,
-					yaw: transform.yaw ?? 0, pitch: transform.pitch ?? 0,
-				};
-			}
 		};
 
 		window.addEventListener(PHONE_EVENT, handler);

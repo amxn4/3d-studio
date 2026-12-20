@@ -828,6 +828,8 @@ export function SpatialStageCanvas({
 }: SpatialStageCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
+  // True only when the context could never be created (no recovery possible).
+  const [webglFatal, setWebglFatal] = useState(false);
   const roomRef = useRef<{ walls: THREE.Mesh[]; dispose: () => void } | null>(null);
   const ringRef = useRef<THREE.Mesh | null>(null);
   const listenerGroupRef = useRef<THREE.Group | null>(null);
@@ -903,8 +905,11 @@ export function SpatialStageCanvas({
     }
   }, [cameraPreset, cameraTrigger]);
 
-  // Rebuild the room whenever its size changes (or a rebuild is requested), then
-  // replay the wall-rise animation on the new geometry.
+  // Rebuild the room only when its NUMBERS change.
+  // `room` is a fresh object on every render, so depending on the object itself
+  // rebuilt thirteen walls on every keystroke — that pressure is what pushed the
+  // WebGL context over the edge.
+  const roomKey = room ? `${room.widthM}:${room.depthM}:${room.heightM}` : '';
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene || !room) return;
@@ -923,7 +928,8 @@ export function SpatialStageCanvas({
     };
     step();
     return () => cancelAnimationFrame(frame);
-  }, [room, roomRiseKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomKey, roomRiseKey]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -949,10 +955,16 @@ export function SpatialStageCanvas({
       renderer = new THREE.WebGLRenderer({
         antialias: !isSoftwareGl,
         alpha: true,
-        powerPreference: 'high-performance',
+        // 'high-performance' makes software renderers (SwiftShader in headless
+        // Chromium) drop the context almost immediately. Only ask for it when a
+        // real GPU is behind the context.
+        powerPreference: isSoftwareGl ? 'default' : 'high-performance',
+        failIfMajorPerformanceCaveat: false,
+        preserveDrawingBuffer: true,
       });
     } catch {
       setWebglError('WebGL2 viewport unavailable.');
+      setWebglFatal(true);
       return;
     }
 
@@ -969,10 +981,17 @@ export function SpatialStageCanvas({
     container.appendChild(renderer.domElement);
 
     const onContextLost = (e: Event) => {
+      // preventDefault is what allows the browser to fire 'restored' later.
+      // Without it the context is gone for good and the stage stays black.
       e.preventDefault();
-      setWebglError('WebGL context paused.');
+      setWebglError('WebGL context paused — wird wiederhergestellt …');
     };
-    const onContextRestored = () => setWebglError(null);
+    const onContextRestored = () => {
+      setWebglError(null);
+      // Geometry lives in three.js objects, so a restored context only needs a
+      // repaint; the loop picks this up on its next frame.
+      renderer?.resetState?.();
+    };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
@@ -1706,7 +1725,10 @@ export function SpatialStageCanvas({
     };
   }, []);
 
-  if (webglError) {
+  // A hard failure (no context at creation) replaces the view. A temporary loss
+  // must NOT unmount the canvas — removing it from the DOM makes the browser
+  // unable to ever restore the context, which is exactly what happened before.
+  if (webglError && webglFatal) {
     return (
       <div className="w-full h-full flex items-center justify-center text-[#7c8fa3] text-xs">
         {webglError}
@@ -1714,5 +1736,16 @@ export function SpatialStageCanvas({
     );
   }
 
-  return <div ref={containerRef} className="w-full h-full select-none" />;
+  return (
+    <div className="relative w-full h-full">
+      <div ref={containerRef} className="w-full h-full select-none" />
+      {webglError && !webglFatal && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <span className="rounded-[6px] border border-amber-400/40 bg-[#1a1508]/90 px-2.5 py-1 text-[10px] text-amber-200">
+            {webglError}
+          </span>
+        </div>
+      )}
+    </div>
+  );
 }

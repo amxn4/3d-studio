@@ -2247,7 +2247,12 @@ export default function App() {
 
   // Put accepted sounds into the scene with the position the blueprint gave them.
   const handleAcceptAllCandidates = useCallback(async () => {
-    const accepted = soundCandidates.filter((item) => item.status === 'accepted' && item.audioUrl);
+    // "Alle behalten" must work even when nothing was ticked individually:
+    // every ready candidate is taken. Requiring a prior per-item click made the
+    // button a no-op in the common case.
+    const accepted = soundCandidates.filter(
+      (item) => item.audioUrl && (item.status === 'accepted' || item.status === 'ready'),
+    );
     if (accepted.length === 0) return;
     const engine = engineRef.current;
     if (!engine) return;

@@ -9,6 +9,7 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.Surface;
@@ -29,17 +30,25 @@ public class MainActivity extends Activity implements SensorEventListener {
     private Sensor linearSensor;
     private Sensor accelerometer;
     private long lastMotionAt = 0;
+    private long lastRotAt = 0;
+    private PermissionRequest pendingWebPermission = null;
+    private boolean shouldTrack = false;
+    private boolean sensorsRegistered = false;
     private final float[] gravity = new float[3];
     private final float[] rotMatrix = new float[9];
     private final float[] remapped = new float[9];
     private final float[] orient = new float[3];
     private final float[] quat = new float[4];
-    private boolean sensorsActive = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
         hideSystemUi();
 
         sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
@@ -62,7 +71,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                     if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                         request.grant(request.getResources());
                     } else {
-                        request.deny();
+                        pendingWebPermission = request;
                         requestPermissions(new String[]{Manifest.permission.CAMERA}, 42);
                     }
                 });
@@ -117,26 +126,52 @@ public class MainActivity extends Activity implements SensorEventListener {
         @JavascriptInterface
         public void start() {
             runOnUiThread(() -> {
-                if (sensorsActive || sensorManager == null) return;
-                sensorsActive = true;
-                if (rotationSensor != null) sensorManager.registerListener(
-                    MainActivity.this, rotationSensor, SensorManager.SENSOR_DELAY_GAME
-                );
-                // Native linear acceleration feeds the step detector (Walk) while
-                // ARCore is unavailable. Without this, walking would need the browser.
-                Sensor motion = linearSensor != null ? linearSensor : accelerometer;
-                if (motion != null) sensorManager.registerListener(
-                    MainActivity.this, motion, SensorManager.SENSOR_DELAY_GAME
-                );
+                shouldTrack = true;
+                registerSensors();
             });
         }
         @JavascriptInterface
         public void stop() {
             runOnUiThread(() -> {
-                if (!sensorsActive || sensorManager == null) return;
-                sensorsActive = false;
-                sensorManager.unregisterListener(MainActivity.this);
+                shouldTrack = false;
+                unregisterSensors();
             });
+        }
+    }
+
+    private void registerSensors() {
+        if (sensorsRegistered || sensorManager == null) return;
+        boolean any = false;
+        if (rotationSensor != null) any |= sensorManager.registerListener(
+            MainActivity.this, rotationSensor, SensorManager.SENSOR_DELAY_GAME
+        );
+        // Native linear acceleration feeds the step detector (Walk) while
+        // ARCore is unavailable. Without this, walking would need the browser.
+        Sensor motion = linearSensor != null ? linearSensor : accelerometer;
+        if (motion != null) any |= sensorManager.registerListener(
+            MainActivity.this, motion, SensorManager.SENSOR_DELAY_GAME
+        );
+        sensorsRegistered = any;
+    }
+
+    private void unregisterSensors() {
+        if (sensorManager != null) sensorManager.unregisterListener(this);
+        sensorsRegistered = false;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 42) {
+            PermissionRequest pending = pendingWebPermission;
+            pendingWebPermission = null;
+            if (pending != null) {
+                if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    pending.grant(pending.getResources());
+                } else {
+                    pending.deny();
+                }
+            }
         }
     }
 
@@ -146,6 +181,10 @@ public class MainActivity extends Activity implements SensorEventListener {
         int type = event.sensor.getType();
 
         if (type == Sensor.TYPE_ROTATION_VECTOR) {
+            // High-rate pixels can flood the WebView queue; orient at ~60 Hz.
+            long rotNow = SystemClock.elapsedRealtime();
+            if (rotNow - lastRotAt < 16) return;
+            lastRotAt = rotNow;
             // 1) Rohes Quaternion [w, x, y, z] -> kein Gimbal-Lock, kein Drift
             SensorManager.getQuaternionFromVector(quat, event.values);
             final float qx = quat[1], qy = quat[2], qz = quat[3], qw = quat[0];
@@ -200,9 +239,16 @@ public class MainActivity extends Activity implements SensorEventListener {
     }
 
     @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (shouldTrack) registerSensors();
+        hideSystemUi();
+    }
+
     @Override protected void onPause() {
         super.onPause();
-        if (sensorManager != null) sensorManager.unregisterListener(this);
-        sensorsActive = false;
+        unregisterSensors();
     }
 }

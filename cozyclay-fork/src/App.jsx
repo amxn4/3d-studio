@@ -2607,9 +2607,10 @@ export default function App() {
 		if (patch.z !== undefined) cam.position.z = THREE.MathUtils.clamp(patch.z, -30, 30);
 		if (patch.rot !== undefined) look.current.yaw = THREE.MathUtils.degToRad(patch.rot);
 		if (patch.rotX !== undefined) look.current.pitch = THREE.MathUtils.clamp(THREE.MathUtils.degToRad(patch.rotX), -CAMERA_PITCH_LIMIT, CAMERA_PITCH_LIMIT);
-		if (patch.rot !== undefined || patch.rotX !== undefined) setCameraLookTick((tick) => tick + 1);
+		if (patch.rotZ !== undefined) look.current.roll = THREE.MathUtils.clamp(THREE.MathUtils.degToRad(patch.rotZ), -Math.PI * 0.5, Math.PI * 0.5);
+		if (patch.rot !== undefined || patch.rotX !== undefined || patch.rotZ !== undefined) setCameraLookTick((tick) => tick + 1);
 		cam.rotation.order = "YXZ";
-		cam.rotation.set(look.current.pitch, look.current.yaw, 0);
+		cam.rotation.set(look.current.pitch, look.current.yaw, look.current.roll ?? 0);
 		commitManualCameraFraming();
 	}
 

@@ -42,17 +42,20 @@ async function boot() {
 		const project = url ? await fetchPlaygroundProject(url) : null;
 		stashPlaygroundProject(project ?? { name: "Playground", document: null });
 	}
-	// ?pair=<peerId> is the phone: it renders only the camera sender, never the
-	// studio. Same bundle, so pairing needs no second deployment.
-	// The camera HUD is reached by `?pair=<code>` (QR deep link) or by
-	// `?camera=1` (manual launch in the Android app, still unpaired). Both render
-	// only the phone HUD, never the studio itself.
 	const phoneParams = new URLSearchParams(location.search);
 	const phonePair = phoneParams.get("pair");
-	if (phoneParams.has("pair") || phoneParams.has("camera")) {
+	const forceDesktop = phoneParams.has("desktop");
+	const isTopLevel = (() => { try { return window.self === window.top; } catch { return false; } })();
+	const isPhoneDevice = isTopLevel && !forceDesktop && (
+		Boolean(window.AndroidSensors) ||
+		(window.matchMedia?.("(pointer: coarse)")?.matches && Math.min(window.screen.width, window.screen.height) <= 960)
+	);
+	if (phoneParams.has("pair") || phoneParams.has("camera") || isPhoneDevice) {
+		document.documentElement.dataset.phoneHud = "1";
 		createRoot(document.getElementById("root")).render(<PhonePage pairId={phonePair || ""} />);
 		return;
 	}
+	delete document.documentElement.dataset.phoneHud;
 	createRoot(document.getElementById("root")).render(
 		<StrictMode>
 			<ErrorBoundary>
